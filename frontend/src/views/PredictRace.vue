@@ -75,7 +75,7 @@
       </p>
       <p v-else-if="myPrediction">Your prediction is awaiting scoring.</p>
       <p v-else>You didn't submit a prediction for this race.</p>
-      <router-link to="/standings" class="info-link">View standings →</router-link>
+      <router-link to="/standings/fan-league" class="info-link">View the fan league →</router-link>
     </div>
 
     <!-- ── Locked but no race result yet ── -->
@@ -102,7 +102,7 @@
             :key="driver.code"
             class="driver-card"
             :class="{ selected: selectedFromPool === driver.code }"
-            :style="{ '--team-color': teamColor(driver.team) }"
+            :style="{ '--team-color': driver.color || teamColor(driver.team) }"
             draggable="true"
             @dragstart="onDragStart($event, driver.code, 'pool')"
             @click="onPoolClick(driver.code)"
@@ -143,7 +143,7 @@
           >
             <div class="slot-pos" :class="positionClass(i)">{{ i + 1 }}</div>
 
-            <div v-if="slot" class="slot-driver" :style="{ '--team-color': teamColor(driverByCode(slot)?.team) }">
+            <div v-if="slot" class="slot-driver" :style="{ '--team-color': driverByCode(slot)?.color || teamColor(driverByCode(slot)?.team) }">
               <div class="slot-num">{{ driverByCode(slot)?.number }}</div>
               <div class="slot-info">
                 <span class="slot-code">{{ slot }}</span>
@@ -238,7 +238,8 @@
 <script>
 import api from '@/services/api.js'
 import StatePanel from '@/components/StatePanel.vue'
-import { DRIVERS_2026, teamColor, driverByCode } from '@/data/drivers.js'
+import { teamColor } from '@/data/drivers.js'
+import { currentLineup, getSeason, getSeasonYears } from '@/services/data'
 
 const COMPOUNDS  = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET']
 const MAX_STINTS = 4
@@ -274,6 +275,8 @@ export default {
       secondsUntilOpen: 0,
       secondsUntilLock: 0,
 
+      roster: [],   // the latest line-up from season.json, the same source as The Grid
+
       COMPOUNDS,
       MAX_STINTS,
     }
@@ -282,7 +285,7 @@ export default {
   computed: {
     availableDrivers() {
       const placed = new Set(this.slots.filter(Boolean))
-      return DRIVERS_2026.filter(d => !placed.has(d.code))
+      return this.roster.filter(d => !placed.has(d.code))
     },
     filledSlots() {
       return this.slots.filter(Boolean).length
@@ -303,11 +306,27 @@ export default {
 
   methods: {
     teamColor,
-    driverByCode,
+
+    driverByCode(code) {
+      return this.roster.find(d => d.code === code)
+    },
+
+    // The line-up of the latest round of this season (or of the newest season with races,
+    // before this one has had any): the same season.json The Grid shows.
+    async loadRoster() {
+      try {
+        const { data } = await getSeason(this.year).catch(async () => getSeason((await getSeasonYears())[0]))
+        this.roster = currentLineup(data)
+          .map(d => ({ code: d.code, number: d.number, firstName: d.first_name, lastName: d.last_name, team: d.team, color: d.team_color }))
+          .sort((a, b) => a.team.localeCompare(b.team) || a.lastName.localeCompare(b.lastName))
+      } catch (e) {
+        console.error('Roster load failed:', e)
+      }
+    },
 
     async load() {
       this.loading = true
-      await this.loadWindowState()
+      await Promise.all([this.loadWindowState(), this.loadRoster()])
       if (this.windowState === 'window_open' || this.windowState === 'locked' || this.windowState === 'race_finished') {
         await this.loadExistingPrediction()
       }

@@ -23,7 +23,7 @@
       <ul>
         <li v-for="(line, i) in help.look" :key="i">{{ line }}</li>
       </ul>
-      <router-link to="/about/strategy-model" class="help-src">How the data is made →</router-link>
+      <router-link v-if="help.source !== null" :to="help.source?.to || '/about/strategy-model'" class="help-src">How the data is made →</router-link>
     </div>
   </div>
 </template>
@@ -32,7 +32,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 
 defineProps({
-  help:  { type: Object, required: true },   // { shows, read, look: [] }
+  help:  { type: Object, required: true },   // { shows, read, look: [], source? } (source: null = no link)
   title: { type: String, required: true },   // the chart's name, for screen readers
 })
 
