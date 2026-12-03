@@ -19,7 +19,7 @@ name: Ingest race data
 # The run fails only on a crash, on every session failing to download, or on a failed push.
 #
 # After the race data is merged, the publish job rebuilds {year}/season.json (season.py,
-# cross-checked against Jolpica) with no manual step.
+# cross-checked against Jolpica) and career.json (career.py, from Jolpica) with no manual step.
 
 on:
   workflow_dispatch:
@@ -186,6 +186,26 @@ jobs:
       # disk, cross-checked against Jolpica. A season that fails keeps its last good file.
       - name: Season standings
         run: python pipeline/season.py
+
+      # Jolpica answers, so a run in the same race week asks it nothing (career.py)
+      - name: Restore Jolpica cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .jolpica-cache
+          key: jolpica-${{ github.run_id }}
+          restore-keys: jolpica-
+
+      # Career totals of the current drivers from Jolpica. A driver whose requests fail keeps
+      # the previous numbers, marked stale; this step never stops the data commit.
+      - name: Career totals
+        run: python pipeline/career.py
+
+      - name: Save Jolpica cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .jolpica-cache
+          key: jolpica-${{ github.run_id }}
 
       # Nothing is committed when a session fails (the step fails, the rest is skipped)
       - name: Validation gate

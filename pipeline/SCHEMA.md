@@ -6,6 +6,7 @@ coordinates FastF1 track units of 1/10 m (1 decimal). Missing values are `null`.
 
 ```
 manifest.json
+career.json                                 career totals, from Jolpica (pipeline/career.py)
 {year}/season.json                          standings, form, head-to-heads (pipeline/season.py)
 {year}/{round}/event.json
 {year}/{round}/circuit.json                 from the Race session
@@ -341,6 +342,34 @@ be reached, season.py prints a warning and writes the file anyway.
 
 Names and country codes come from `pipeline/drivers.json` (they are not in results.json);
 a code missing there is published with the code as `last_name` and a warning.
+
+## career.json
+
+Written by `pipeline/career.py` in the workflow's publish job, after `season.py`. One entry
+per driver in the newest `season.json` (replaced drivers included), keyed by code. Source:
+the Jolpica F1 API, the Ergast-compatible database. Its responses are cached in
+`.jolpica-cache/` (past champions and past seasons for good, the rest until the next round).
+
+```json
+{ "built_at": "2026-12-03T10:00:00Z", "source": "Jolpica F1 API (api.jolpi.ca), ...",
+  "season": 2026, "through_round": 22,
+  "drivers": { "HAM": { "driver_id": "hamilton", "starts": 402, "wins": 106, "podiums": 209,
+                        "poles": 108, "championships": 7, "first_season": 2007, "seasons": 20,
+                        "stale": false } } }
+```
+
+- `starts`: Grand Prix entries minus "Did not start" and "Withdrew". Sprints are not starts.
+- `wins`, `podiums`: Grand Prix finishes in first, and in the top three.
+- `poles`: qualifying sessions the driver topped, before grid penalties. For 2021's three
+  sprint weekends that is the Friday qualifying, not the official pole (which went to the
+  sprint winner), so a few drivers differ from the official tally by one or two. Jolpica's
+  qualifying data starts in 2003, so poles before then are missing (no current driver had one).
+- `championships`: finished seasons in which Jolpica's final standings have the driver first.
+  The season in progress never counts.
+- `seasons`, `first_season`: seasons with at least one Grand Prix entry. Practice-only
+  seasons (a reserve driver's FP1 outings) do not count.
+- `stale: true`: Jolpica failed for this driver on the last run; the numbers are the
+  previous run's (or `null` if there never was one). Never zero because of a failure.
 
 ## Validation gate
 
