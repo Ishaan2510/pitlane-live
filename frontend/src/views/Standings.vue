@@ -262,7 +262,8 @@ export default {
 .podium-acc { font-size: 0.72rem; color: var(--text-muted); }
 
 /* Table */
-.table-wrap { border: 1px solid var(--bg-card); }
+.table-wrap { border: 1px solid var(--bg-card); overflow-x: auto; }   /* the table scrolls, not the page */
+.table-header, .table-row { min-width: 600px; }
 .table-header {
   display: grid;
   grid-template-columns: 60px 1fr 120px 180px 120px;
@@ -358,4 +359,11 @@ export default {
 .acc-text { font-size: 0.8rem; color: var(--text-secondary); font-family: monospace; }
 
 .col-preds { font-size: 0.85rem; color: var(--text-muted); font-family: monospace; }
+
+@media (max-width: 768px) {
+  /* Three podium cards share the width instead of holding 160 px each */
+  .podium { gap: 0.4rem; }
+  .podium-card { flex: 1 1 0; min-width: 0; padding: 1.2rem 0.4rem 0.9rem; }
+  .podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 </style>

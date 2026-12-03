@@ -5,7 +5,7 @@
         <div class="avatar-large">{{ initials }}</div>
         <div class="header-info">
           <div class="header-label">DRIVER PROFILE</div>
-          <h1 class="page-title">{{ user.username }}</h1>
+          <h1 class="page-title" :title="user.username">{{ user.username }}</h1>
           <p class="page-sub">{{ user.email }}</p>
         </div>
       </div>
@@ -222,14 +222,18 @@ export default {
   font-weight: 700;
   margin-bottom: 0.3rem;
 }
+.header-info { min-width: 0; }   /* lets a long username shrink instead of widening the page */
 .page-title {
   font-family: 'Bebas Neue', sans-serif;
-  font-size: 3rem;
+  font-size: clamp(1.8rem, 8vw, 3rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   letter-spacing: 0.05em;
   color: var(--text-primary);
   margin: 0 0 0.2rem;
 }
-.page-sub { font-size: 0.82rem; color: var(--text-muted); }
+.page-sub { font-size: 0.82rem; color: var(--text-muted); overflow-wrap: anywhere; }
 
 
 .profile-body { max-width: 1100px; margin: 0 auto; padding: 3rem 5rem 6rem; }
@@ -348,6 +352,8 @@ export default {
 
 @media (max-width: 768px) {
   .page-header { padding: 2rem 1.5rem; }
+  .header-inner { gap: 1rem; }
+  .avatar-large { width: 56px; height: 56px; font-size: 1.25rem; }
   .profile-body { padding: 1.5rem 1rem 4rem; }
   .stats-row { grid-template-columns: repeat(2,1fr); }
   .pred-header, .pred-row { grid-template-columns: 70px 1fr 70px 80px; }
