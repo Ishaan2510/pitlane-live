@@ -21,6 +21,7 @@ export const tracks = [
   { videoId: 'Zc4r7GGXAvw', title: 'WE ON GO', artist: 'BIA' },
   { videoId: 'N8ZAx_OvKpM', title: 'Roadgame', artist: 'Kavinsky' },
   { videoId: 'xnP7qKxwzjg', title: 'Dracula', artist: 'Tame Impala' },
+  { videoId: 'qvjLrX--cP8', title: "Can't Hold Us (F1 edit)", artist: 'Macklemore & Ryan Lewis' },
   { videoId: 'dW2MmuA1nI4', title: 'Temperature', artist: 'Sean Paul' },
-  // Not added: QwMtRUVyAng (Can't Hold Us, Formula 1 version): the owner has disabled embedding (error 150).
+  // Not added: QwMtRUVyAng, another Can't Hold Us F1 version: its owner disables embedding (error 150).
 ]

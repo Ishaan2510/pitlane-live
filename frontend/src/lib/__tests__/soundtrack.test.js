@@ -40,7 +40,7 @@ describe('soundtrack playlist', () => {
   beforeEach(() => vi.useFakeTimers())
 
   it('has the new songs, no duplicates', () => {
-    expect(tracks.length).toBe(12)
+    expect(tracks.length).toBe(13)
     expect(new Set(tracks.map(t => t.videoId)).size).toBe(tracks.length)
     expect(tracks.every(t => t.title && t.artist)).toBe(true)
   })

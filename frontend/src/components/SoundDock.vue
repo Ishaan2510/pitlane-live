@@ -42,6 +42,10 @@
             </svg>
           </button>
         </template>
+        <!-- Minimised keeps a way to skip the song without opening the player -->
+        <button v-if="sound.minimised && sound.count > 1" class="dock-btn" type="button" aria-label="Next track" title="Next track" @click="next">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5v11l7-5.5zM11 3h2v10h-2z" /></svg>
+        </button>
         <button class="dock-btn" type="button" :aria-label="sound.minimised ? 'Expand player' : 'Minimise player'" :title="sound.minimised ? 'Expand' : 'Minimise'" @click="sound.minimised = !sound.minimised">
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path v-if="sound.minimised" class="line" d="M3 10l5-5 5 5" />
@@ -198,7 +202,7 @@ const statusLabel = computed(() => ({
 
 /* Phones. Expanded: one row along the bottom, the 200 x 200 video on the left and the
    song and controls on the right (about 220 px tall). Minimised: the video alone in the
-   bottom-right corner with expand and close in a column beside it. */
+   bottom-right corner with next, expand and close in a column beside it. */
 @media (max-width: 480px) {
   .dock { left: 8px; right: 8px; bottom: 8px; gap: 8px; padding: 8px; }
   .dock-panel { width: auto; flex: 1; gap: 8px; }
