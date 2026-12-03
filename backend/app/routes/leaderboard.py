@@ -1,29 +1,41 @@
 from flask import Blueprint, jsonify
-from app.models import db, User, Prediction
+from app.models import db, User, Prediction, RacePrediction
 from sqlalchemy import func
 
 bp = Blueprint('leaderboard', __name__, url_prefix='/api')
 
+
 @bp.route('/leaderboard', methods=['GET'])
 def get_leaderboard():
-    """Get top users by total score"""
-    users = User.query.order_by(User.total_score.desc()).limit(100).all()
+    """The fan league: users with at least one scored prediction, best total first.
 
-    # Only count real race predictions, not simulation ones
-    counts = dict(
+    A scored prediction is a live pit call marked correct or wrong, or a race prediction
+    with status 'scored'. predictionsCount is live pit calls plus race predictions made.
+    """
+    pit_calls = dict(
         db.session.query(Prediction.user_id, func.count(Prediction.id))
         .filter(Prediction.mode == 'live')
         .group_by(Prediction.user_id)
     )
+    race_calls = dict(
+        db.session.query(RacePrediction.user_id, func.count(RacePrediction.id))
+        .group_by(RacePrediction.user_id)
+    )
+    scored = {uid for (uid,) in db.session.query(Prediction.user_id)
+              .filter(Prediction.status.in_(('correct', 'wrong'))).distinct()}
+    scored |= {uid for (uid,) in db.session.query(RacePrediction.user_id)
+               .filter(RacePrediction.status == 'scored').distinct()}
 
-    leaderboard = []
-    for rank, user in enumerate(users, start=1):
-        leaderboard.append({
+    users = (User.query.filter(User.id.in_(scored))
+             .order_by(User.total_score.desc(), User.username).limit(100).all()) if scored else []
+
+    return jsonify([
+        {
             'rank':             rank,
             'username':         user.username,
             'totalPoints':      user.total_score,
             'accuracy':         round(user.accuracy_rate, 1),
-            'predictionsCount': counts.get(user.id, 0)
-        })
-
-    return jsonify(leaderboard)
+            'predictionsCount': pit_calls.get(user.id, 0) + race_calls.get(user.id, 0),
+        }
+        for rank, user in enumerate(users, start=1)
+    ])

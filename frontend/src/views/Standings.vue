@@ -3,147 +3,303 @@
 
     <div class="page-header">
       <div class="header-inner">
-        <div class="header-label">SEASON</div>
+        <div class="header-label">{{ tab === 'fan-league' ? 'FAN LEAGUE' : `${year} SEASON` }}</div>
         <h1 class="page-title">STANDINGS</h1>
-        <p class="page-sub">Top predictors on the grid</p>
+        <p class="page-sub">
+          <template v-if="tab === 'fan-league'">Top predictors on the grid</template>
+          <template v-else-if="season">Championship standings after round {{ season.through_round }} of {{ season.rounds_total }}</template>
+          <template v-else>Championship standings</template>
+        </p>
       </div>
     </div>
 
-    <div v-if="loading" class="standings-wrap" aria-busy="true" aria-label="Loading standings">
-      <div class="skeleton-stack">
-        <div class="skeleton" v-for="i in 8" :key="i"></div>
-      </div>
-    </div>
+    <nav class="tabs" aria-label="Standings">
+      <router-link
+        v-for="t in TABS"
+        :key="t.id"
+        :to="tabLink(t.id)"
+        class="tab"
+        :class="{ active: t.id === tab }"
+        :aria-current="t.id === tab ? 'page' : undefined"
+      >{{ t.label }}</router-link>
+    </nav>
 
-    <div v-else-if="error || leaders.length === 0" class="standings-wrap">
-      <StatePanel
-        v-if="error"
-        label="Standings unavailable"
-        text="The leaderboard could not be loaded."
-        action="Retry"
-        @action="load"
-      />
-      <StatePanel
-        v-else
-        label="No standings yet"
-        text="Be the first to predict a race result."
-        action="Join the grid"
-        to="/register"
-      />
-    </div>
+    <div class="standings-wrap">
 
-    <div v-else class="standings-wrap">
+      <!-- ── Drivers and constructors ── -->
+      <template v-if="tab !== 'fan-league'">
+        <div class="season-bar" role="group" aria-label="Season">
+          <button
+            v-for="y in years"
+            :key="y"
+            type="button"
+            class="season-btn"
+            :class="{ active: y === year }"
+            :aria-pressed="y === year"
+            @click="setSeason(y)"
+          >{{ y }}</button>
+        </div>
 
-      <!-- Top 3 podium -->
-      <div class="podium" v-if="leaders.length >= 3">
-        <div class="podium-card p2">
-          <div class="podium-pos">2</div>
-          <div class="podium-avatar">{{ leaders[1].username.slice(0,2).toUpperCase() }}</div>
-          <div class="podium-name">{{ leaders[1].username }}</div>
-          <div class="podium-pts">{{ leaders[1].totalPoints }} <span>PTS</span></div>
-          <div class="podium-acc">{{ leaders[1].accuracy }}% acc</div>
+        <div v-if="seasonLoading" class="skeleton-stack" aria-busy="true" aria-label="Loading standings">
+          <div class="skeleton" v-for="i in 8" :key="i"></div>
         </div>
-        <div class="podium-card p1">
-          <div class="podium-crown">👑</div>
-          <div class="podium-pos">1</div>
-          <div class="podium-avatar gold">{{ leaders[0].username.slice(0,2).toUpperCase() }}</div>
-          <div class="podium-name">{{ leaders[0].username }}</div>
-          <div class="podium-pts">{{ leaders[0].totalPoints }} <span>PTS</span></div>
-          <div class="podium-acc">{{ leaders[0].accuracy }}% acc</div>
-        </div>
-        <div class="podium-card p3">
-          <div class="podium-pos">3</div>
-          <div class="podium-avatar">{{ leaders[2].username.slice(0,2).toUpperCase() }}</div>
-          <div class="podium-name">{{ leaders[2].username }}</div>
-          <div class="podium-pts">{{ leaders[2].totalPoints }} <span>PTS</span></div>
-          <div class="podium-acc">{{ leaders[2].accuracy }}% acc</div>
-        </div>
-      </div>
+        <StatePanel v-else-if="seasonError" label="Standings unavailable" :text="`The ${year} standings could not be loaded.`" action="Retry" @action="loadSeason" />
+        <StatePanel v-else-if="!season.drivers.length" label="No races yet" :text="`No ${year} race has been run yet.`" />
 
-      <!-- Full table -->
-      <div class="table-wrap">
-        <div class="table-header">
-          <span>POS</span>
-          <span>DRIVER</span>
-          <span>POINTS</span>
-          <span>ACCURACY</span>
-          <span>PREDICTIONS</span>
-        </div>
-        <div
-          v-for="user in leaders"
-          :key="user.rank"
-          class="table-row"
-          :class="{
-            'is-p1': user.rank === 1,
-            'is-p2': user.rank === 2,
-            'is-p3': user.rank === 3,
-            'is-me': currentUser && user.username === currentUser.username
-          }"
-        >
-          <span class="col-pos">
-            <span class="pos-num">{{ user.rank }}</span>
-          </span>
-          <span class="col-driver">
-            <span class="driver-avatar">{{ user.username.slice(0,2).toUpperCase() }}</span>
-            <span class="driver-name">{{ user.username }}</span>
-            <span class="you-tag" v-if="currentUser && user.username === currentUser.username">YOU</span>
-          </span>
-          <span class="col-pts">{{ user.totalPoints.toLocaleString() }}</span>
-          <span class="col-acc">
-            <div class="acc-bar">
-              <div class="acc-fill" :style="{ width: user.accuracy + '%' }"></div>
-            </div>
-            <span class="acc-text">{{ user.accuracy }}%</span>
-          </span>
-          <span class="col-preds">{{ user.predictionsCount }}</span>
-        </div>
-      </div>
+        <template v-else-if="tab === 'drivers'">
+          <PointsChart :season="season" class="chart" />
 
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th class="c-pos" scope="col">POS</th>
+                  <th class="c-name" scope="col">DRIVER</th>
+                  <th class="c-pts" scope="col">PTS</th>
+                  <th scope="col">TEAM</th>
+                  <th scope="col">GAP</th>
+                  <th scope="col">WINS</th>
+                  <th scope="col">PODIUMS</th>
+                  <th scope="col">LAST 5</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in season.drivers" :key="d.code" class="row" @click="openDriver(d.code)">
+                  <td class="c-pos"><span class="pos-num">{{ d.position }}</span></td>
+                  <td class="c-name">
+                    <router-link :to="driverLink(d.code)" class="name-link" @click.stop>
+                      <span class="num" :style="{ color: d.team_color }">{{ d.number }}</span>
+                      <span class="name"><span class="first">{{ d.first_name }}&nbsp;</span>{{ d.last_name }}</span>
+                    </router-link>
+                  </td>
+                  <td class="c-pts">{{ d.points }}</td>
+                  <td class="team"><i class="team-dot" :style="{ background: d.team_color }"></i>{{ d.team }}</td>
+                  <td class="mono">{{ gap(d.points, season.drivers[0].points) }}</td>
+                  <td class="mono">{{ d.wins }}</td>
+                  <td class="mono">{{ d.podiums }}</td>
+                  <td><FormSquares :form="d.form" :year="year" compact /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <div v-else class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="c-pos" scope="col">POS</th>
+                <th class="c-name" scope="col">TEAM</th>
+                <th class="c-pts" scope="col">PTS</th>
+                <th scope="col">GAP</th>
+                <th scope="col">WINS</th>
+                <th scope="col">DRIVER POINTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in season.constructors" :key="c.team" class="row">
+                <td class="c-pos"><span class="pos-num">{{ c.position }}</span></td>
+                <td class="c-name">
+                  <router-link :to="teamLink(c.team)" class="name-link">
+                    <i class="team-bar" :style="{ background: c.team_color }"></i>
+                    <span class="name">{{ c.team }}</span>
+                  </router-link>
+                </td>
+                <td class="c-pts">{{ c.points }}</td>
+                <td class="mono">{{ gap(c.points, season.constructors[0].points) }}</td>
+                <td class="mono">{{ c.wins }}</td>
+                <td class="share-cell">
+                  <div class="share" role="img" :aria-label="shareLabel(c)" :style="{ '--team-color': c.team_color }">
+                    <i
+                      v-for="(entry, i) in shares(c)"
+                      :key="entry.code"
+                      class="share-seg"
+                      :style="{ flexGrow: entry.points || (c.points ? 0 : 1), opacity: [1, 0.55, 0.32, 0.2][i] ?? 0.2 }"
+                    ></i>
+                  </div>
+                  <div class="share-key">
+                    <span v-for="entry in shares(c)" :key="entry.code">{{ entry.code }} {{ entry.points }}</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p v-if="season" class="status-strip" role="status">
+          <span v-if="seasonCached" class="cached-tag" title="The latest file could not be loaded: showing the last copy this browser saw">CACHED</span>
+          Data through round {{ season.through_round }}, {{ season.through_name }}. Updated {{ formatDate(season.built_at) }}.
+          Points as published in each race's results; ties broken on wins, then second places, and so on.
+        </p>
+      </template>
+
+      <!-- ── Fan league ── -->
+      <template v-else>
+        <div v-if="leagueLoading" class="skeleton-stack" aria-busy="true" aria-label="Loading the fan league">
+          <div class="skeleton" v-for="i in 6" :key="i"></div>
+        </div>
+        <StatePanel v-else-if="leagueError" label="Fan league unavailable" text="The leaderboard could not be loaded." action="Retry" @action="loadLeague" />
+        <StatePanel
+          v-else-if="!leaders.length"
+          label="The league starts with the next race"
+          :text="nextText"
+          :action="nextRace ? 'Make your prediction' : ''"
+          :to="nextRace ? `/predict/${nextRace.year}/${nextRace.round}` : null"
+        />
+        <div v-else class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="c-pos" scope="col">RANK</th>
+                <th class="c-name" scope="col">USER</th>
+                <th class="c-pts" scope="col">PTS</th>
+                <th scope="col">ACCURACY</th>
+                <th scope="col">PREDICTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="u in leaders" :key="u.username" class="row" :class="{ 'is-me': isMe(u) }">
+                <td class="c-pos"><span class="pos-num">{{ u.rank }}</span></td>
+                <td class="c-name">
+                  <span class="name">{{ u.username }}</span>
+                  <span v-if="isMe(u)" class="you-tag">YOU</span>
+                </td>
+                <td class="c-pts">{{ u.totalPoints.toLocaleString() }}</td>
+                <td class="mono">{{ u.accuracy }}%</td>
+                <td class="mono">{{ u.predictionsCount }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </div>
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { apiUrl } from '@/services/apiBase'
+import { getSchedule } from '@/services/schedule'
+import { getSeason, getSeasonYears, teamSlug } from '@/services/data'
 import StatePanel from '@/components/StatePanel.vue'
+import FormSquares from '@/components/grid/FormSquares.vue'
+import PointsChart from '@/components/charts/PointsChart.vue'
 
-export default {
-  name: 'Standings',
-  components: { StatePanel },
-  data() {
-    return {
-      leaders: [],
-      loading: true,
-      error:   false
-    }
-  },
-  computed: {
-    currentUser() {
-      return useAuthStore().user
-    }
-  },
-  mounted() {
-    this.load()
-  },
-  methods: {
-    async load() {
-      this.loading = true
-      this.error   = false
-      try {
-        const res  = await fetch(apiUrl('/leaderboard'))
-        const data = await res.json()
-        if (!res.ok || !Array.isArray(data)) throw new Error('Leaderboard request failed')
-        this.leaders = data
-      } catch (e) {
-        console.error(e)
-        this.error = true
-      } finally {
-        this.loading = false
-      }
-    }
+const TABS = [
+  { id: 'drivers', label: 'Drivers' },
+  { id: 'constructors', label: 'Constructors' },
+  { id: 'fan-league', label: 'Fan League' },
+]
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const tab = computed(() => route.params.tab || 'drivers')
+const years = ref([2026, 2025, 2024])
+getSeasonYears().then(list => { if (list.length) years.value = list })
+const year = computed(() => parseInt(route.query.season, 10) || years.value[0])
+
+function tabLink(id) {
+  const query = id === 'fan-league' ? {} : { ...route.query }
+  return { path: id === 'drivers' ? '/standings' : `/standings/${id}`, query }
+}
+function setSeason(y) {
+  router.replace({ query: y === years.value[0] ? {} : { season: y } })
+}
+
+// ── Championship (season.json) ──
+const season = ref(null)
+const seasonCached = ref(false)
+const seasonLoading = ref(true)
+const seasonError = ref(false)
+
+async function loadSeason() {
+  const wanted = year.value
+  seasonLoading.value = true
+  seasonError.value = false
+  try {
+    const { data, cached } = await getSeason(wanted)
+    if (wanted !== year.value) return
+    season.value = data
+    seasonCached.value = cached
+  } catch {
+    if (wanted !== year.value) return
+    season.value = null
+    seasonError.value = true
+  }
+  seasonLoading.value = false
+}
+watch([year, tab], () => { if (tab.value !== 'fan-league' && season.value?.year !== year.value) loadSeason() }, { immediate: true })
+
+const gap = (pts, leader) => (pts === leader ? '–' : `-${+(leader - pts).toFixed(1)}`)
+const driverLink = code => ({ path: '/the-grid', query: { ...(year.value !== years.value[0] && { season: year.value }), driver: code } })
+const teamLink = team => ({ path: '/the-grid', query: { ...(year.value !== years.value[0] && { season: year.value }), team: teamSlug(team) } })
+const openDriver = code => router.push(driverLink(code))
+
+const shares = c => Object.entries(c.driver_points || {}).map(([code, points]) => ({ code, points }))
+const shareLabel = c => `Points by driver: ${shares(c).map(s => `${s.code} ${s.points}`).join(', ')}`
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// ── Fan league (the prediction game's backend) ──
+const leaders = ref([])
+const leagueLoading = ref(true)
+const leagueError = ref(false)
+const nextRace = ref(null)
+const nextWindow = ref(null)
+
+async function loadLeague() {
+  leagueLoading.value = true
+  leagueError.value = false
+  try {
+    const res = await fetch(apiUrl('/leaderboard'))
+    const data = await res.json()
+    if (!res.ok || !Array.isArray(data)) throw new Error('Leaderboard request failed')
+    leaders.value = data
+    if (!data.length) await loadNextRace()
+  } catch (e) {
+    console.error(e)
+    leagueError.value = true
+  } finally {
+    leagueLoading.value = false
   }
 }
+
+// When nobody has a scored prediction: which race the league starts with, and when its window opens
+async function loadNextRace() {
+  try {
+    const now = new Date().getFullYear()
+    let races = await getSchedule(now)
+    let race = Array.isArray(races) ? races.find(r => r.status === 'upcoming') : null
+    if (!race) {
+      races = await getSchedule(now + 1)
+      race = Array.isArray(races) ? races.find(r => r.status === 'upcoming') : null
+    }
+    if (!race) return
+    nextRace.value = race
+    const res = await fetch(apiUrl(`/race-predictions/window/${race.year}/${race.round}`))
+    if (res.ok) nextWindow.value = await res.json()
+  } catch { /* the panel falls back to a general line */ }
+}
+
+const nextText = computed(() => {
+  const race = nextRace.value
+  if (!race) return 'Predictions for each race open after its qualifying session. Check back on race weekend.'
+  const w = nextWindow.value
+  const when = iso => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  if (w?.state === 'window_open' && w.lockout_at) return `Predictions for the ${race.name} are open until ${when(w.lockout_at)}.`
+  if (w?.quali_end) return `It starts with the ${race.name}. Predictions open after qualifying, ${when(w.quali_end)}.`
+  return `It starts with the ${race.name}. Predictions open after qualifying.`
+})
+
+watch(tab, t => { if (t === 'fan-league' && leagueLoading.value) loadLeague() }, { immediate: true })
+
+const isMe = u => auth.user && u.username === auth.user.username
 </script>
 
 <style scoped>
@@ -179,159 +335,106 @@ export default {
   color: var(--text-primary);
   margin: 0 0 0.4rem;
 }
-.page-sub {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
+.page-sub { font-size: 0.82rem; color: var(--text-secondary); }
 
-/* Standings wrap */
+/* Tabs: the Race Room's tab row */
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  padding: 0 5rem;
+  border-bottom: 1px solid var(--border-primary);
+  overflow-x: auto;
+}
+.tab {
+  padding: 0.85rem 0 0.7rem;
+  border-bottom: 2px solid transparent;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease);
+}
+.tab:hover  { color: var(--text-primary); }
+.tab.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+
 .standings-wrap {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 3rem 5rem 6rem;
-}
-@media (max-width: 768px) {
-  .standings-wrap { padding: 1.5rem 1rem 4rem; }
+  padding: 2rem 5rem 6rem;
 }
 
-/* Podium */
-.podium {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 1rem;
-  margin-bottom: 3rem;
-}
-.podium-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 1.5rem 1.2rem 1.2rem;
+.season-bar { display: flex; gap: 0.4rem; margin-bottom: 1.25rem; }
+.season-btn {
+  background: transparent;
   border: 1px solid var(--border-primary);
-  min-width: 160px;
-  position: relative;
-  transition: border-color 0.2s;
-}
-.podium-card:hover { border-color: var(--border-secondary); }
-.podium-card.p1 {
-  border-color: rgba(255,215,0,0.2);
-  background: rgba(255,215,0,0.03);
-  padding-top: 2rem;
-}
-.podium-card.p2 { margin-bottom: 20px; }
-.podium-card.p3 { margin-bottom: 20px; }
-
-.podium-crown { position: absolute; top: -16px; font-size: 1.4rem; }
-
-.podium-pos {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  letter-spacing: 0.1em;
-}
-.podium-card.p1 .podium-pos { color: #ffd700; }
-.podium-card.p2 .podium-pos { color: #c0c0c0; }
-.podium-card.p3 .podium-pos { color: #cd7f32; }
-
-.podium-avatar {
-  width: 44px; height: 44px;
-  background: var(--bg-hover);
-  border: 1px solid var(--border-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 700;
   color: var(--text-secondary);
+  padding: 0.3rem 0.75rem;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.15s;
 }
-.podium-avatar.gold {
-  background: rgba(255,215,0,0.1);
-  border-color: rgba(255,215,0,0.3);
-  color: #ffd700;
-}
+.season-btn:hover  { border-color: var(--border-secondary); color: var(--text-primary); }
+.season-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 
-.podium-name { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
-.podium-pts {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.6rem;
-  color: var(--text-primary);
-  letter-spacing: 0.05em;
-}
-.podium-pts span { font-size: 0.8rem; color: var(--text-secondary); letter-spacing: 0.1em; }
-.podium-acc { font-size: 0.72rem; color: var(--text-muted); }
+.skeleton-stack { display: grid; gap: 1px; }
+.skeleton-stack .skeleton { height: 48px; }
 
-/* Table */
-.table-wrap { border: 1px solid var(--bg-card); overflow-x: auto; }   /* the table scrolls, not the page */
-.table-header, .table-row { min-width: 600px; }
-.table-header {
-  display: grid;
-  grid-template-columns: 60px 1fr 120px 180px 120px;
-  padding: 0.6rem 1.5rem;
+.chart { margin-bottom: 1.25rem; }
+
+/* Table: position, name and points stay put; the rest scrolls inside the frame */
+.table-wrap { border: 1px solid var(--bg-card); overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.table th {
+  padding: 0.6rem 0.75rem;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--bg-card);
-}
-.table-header span {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   letter-spacing: 0.12em;
-  color: var(--text-muted);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-.table-row {
-  display: grid;
-  grid-template-columns: 60px 1fr 120px 180px 120px;
-  align-items: center;
-  padding: 0.9rem 1.5rem;
-  border-bottom: 1px solid var(--bg-secondary);
-  transition: background 0.12s;
-  position: relative;
-}
-.table-row::before {
-  content: '';
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 2px;
-}
-.table-row.is-p1::before { background: #ffd700; }
-.table-row.is-p2::before { background: #c0c0c0; }
-.table-row.is-p3::before { background: #cd7f32; }
-.table-row.is-me  { background: var(--accent-dim); }
-.table-row:hover  { background: var(--bg-secondary); }
-
-.col-pos .pos-num {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.2rem;
-  color: var(--border-secondary);
-}
-.is-p1 .pos-num { color: #ffd700; }
-.is-p2 .pos-num { color: #c0c0c0; }
-.is-p3 .pos-num { color: #cd7f32; }
-
-.col-driver {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.driver-avatar {
-  width: 30px; height: 30px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-  font-weight: 700;
   color: var(--text-secondary);
-  flex-shrink: 0;
+  font-weight: 700;
+  text-align: left;
 }
-.is-me .driver-avatar {
-  background: var(--accent-dim);
-  border-color: rgba(225,6,0,0.3);
-  color: var(--accent);
+.table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--bg-secondary);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  vertical-align: middle;
 }
-.driver-name { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.row { cursor: pointer; }
+.row:hover td { background: var(--bg-secondary); }
+.row.is-me td { background: color-mix(in srgb, var(--accent) 10%, var(--bg-primary)); }
+.c-pos, .c-name, .c-pts { position: sticky; z-index: 1; box-sizing: border-box; }
+.c-pos  { left: 0; width: 3rem; min-width: 3rem; max-width: 3rem; }
+.c-name { left: 3rem; width: 13rem; min-width: 13rem; max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+.c-pts  { left: 16rem; width: 4.5rem; min-width: 4.5rem; box-shadow: 1px 0 0 var(--border-primary); }
+th.c-pos, th.c-name, th.c-pts { z-index: 2; }
+
+.pos-num { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--text-secondary); }
+td.c-pts { font-family: 'Bebas Neue', sans-serif; font-size: 1.25rem; letter-spacing: 0.03em; }
+.name-link { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; text-decoration: none; }
+.name-link:hover .name { color: var(--accent); }
+.num { font-family: 'Bebas Neue', sans-serif; font-size: 1.15rem; min-width: 1.6rem; }
+.name { font-weight: 600; transition: color var(--dur-fast) var(--ease); }
+.first { font-weight: 400; color: var(--text-secondary); }
+.team { color: var(--text-secondary); font-size: 0.78rem; }
+.team-dot { display: inline-block; width: 8px; height: 8px; margin-right: 0.5rem; vertical-align: middle; }
+.team-bar { display: inline-block; width: 3px; height: 1.1rem; }
+.mono { font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--text-secondary); }
+
+.share-cell { min-width: 220px; }
+.share { display: flex; gap: 2px; height: 8px; }
+.share-seg { display: block; flex-basis: 0; min-width: 2px; background: var(--team-color); }
+.share-key { display: flex; gap: 0.75rem; margin-top: 0.3rem; font-family: 'DM Mono', monospace; font-size: 0.62rem; color: var(--text-secondary); }
+
 .you-tag {
+  margin-left: 0.5rem;
   font-size: 0.6rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -341,29 +444,30 @@ export default {
   padding: 0.1rem 0.35rem;
 }
 
-.col-pts {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.3rem;
-  color: var(--text-primary);
-  letter-spacing: 0.03em;
+.status-strip {
+  margin-top: 1rem;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.64rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
-
-.col-acc { display: flex; align-items: center; gap: 0.75rem; }
-.acc-bar {
-  width: 80px; height: 3px;
-  background: var(--border-primary);
-  border-radius: 2px;
-  overflow: hidden;
+.cached-tag {
+  margin-right: 0.4rem;
+  border: 1px solid var(--status-sc);
+  color: var(--status-sc);
+  padding: 0.05rem 0.4rem;
+  letter-spacing: 0.14em;
 }
-.acc-fill { height: 100%; background: var(--accent); border-radius: 2px; }
-.acc-text { font-size: 0.8rem; color: var(--text-secondary); font-family: monospace; }
-
-.col-preds { font-size: 0.85rem; color: var(--text-muted); font-family: monospace; }
 
 @media (max-width: 768px) {
-  /* Three podium cards share the width instead of holding 160 px each */
-  .podium { gap: 0.4rem; }
-  .podium-card { flex: 1 1 0; min-width: 0; padding: 1.2rem 0.4rem 0.9rem; }
-  .podium-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-header { padding: 2rem 1.25rem 1.5rem; }
+  .page-title { font-size: 3rem; }
+  .tabs { padding: 0 1.25rem; }
+  .standings-wrap { padding: 1.25rem 1rem 4rem; }
+  .table th, .table td { padding: 0.6rem 0.5rem; }
+  .first { display: none; }
+  .c-pos  { width: 2.25rem; min-width: 2.25rem; max-width: 2.25rem; }
+  .c-name { left: 2.25rem; width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }
+  .c-pts  { left: 10.75rem; width: 3.5rem; min-width: 3.5rem; }
 }
 </style>

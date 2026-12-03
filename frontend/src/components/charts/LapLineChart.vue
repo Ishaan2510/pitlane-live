@@ -46,7 +46,7 @@
         <g :transform="`translate(0,${chart.innerH.value})`">
           <line class="axis-line" x1="0" :x2="chart.innerW.value" />
           <text v-for="n in chart.lapTicks.value" :key="n" class="axis-text" :x="chart.x.value(n)" y="14" text-anchor="middle">{{ n }}</text>
-          <text class="axis-text" x="0" y="14">LAP</text>
+          <text class="axis-text" x="0" y="14">{{ xLabel }}</text>
         </g>
       </g>
     </svg>
@@ -74,6 +74,7 @@ const props = defineProps({
   startLabels: { type: Boolean, default: true },   // driver codes at the left end too (off when the y axis is labelled there)
   endLabels:   { type: Boolean, default: true },   // driver codes at the line ends at all
   pickable:    { type: Boolean, default: true },   // a click highlights the driver and offers "open in replay"
+  xLabel:      { type: String, default: 'LAP' },   // the x axis: 'LAP', or 'RD' for the championship chart
 })
 // A `drivers` entry may also carry `cls` (extra classes for its line: 'faint', 'strong',
 // 'dashed') and `label` (the name shown in the tooltip instead of the driver code).
@@ -134,7 +135,7 @@ function onMove(e) {
   const n = nearest(e)
   if (!n) { hover.value = null; chart.hideTip(); return }
   hover.value = { cx: chart.x.value(n.lap), cy: y.value(n.value), color: n.color }
-  chart.showTip(e, [`${n.label} · ${n.lap === 0 ? 'START' : 'LAP ' + n.lap}`, props.format(n.value, n)])
+  chart.showTip(e, [`${n.label} · ${n.lap === 0 ? 'START' : props.xLabel + ' ' + n.lap}`, props.format(n.value, n)])
 }
 function onClick(e) {
   const n = props.pickable && nearest(e)
