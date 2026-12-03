@@ -142,7 +142,7 @@
         <div>
           <dt>Pit loss</dt>
           <dd>
-            {{ race.pit.green.toFixed(1) }} s for a green-flag stop<template v-if="race.pit.source === 'race'">, the median of this race's {{ race.pit.greenStops }} green-flag stops</template><template v-else>, a default figure: this race has no measured green-flag stop</template>.
+            {{ race.pit.green.toFixed(1) }} s for a green-flag stop<template v-if="race.pit.source === 'race' && race.pit.from">, measured at this track in {{ race.pit.from }}: this race has no clean green-flag stop</template><template v-else-if="race.pit.source === 'race'">, the median of this race's {{ race.pit.greenStops }} green-flag stops</template><template v-else>, a default figure: this race has no measured green-flag stop</template>.
             Under the Safety Car: {{ race.pit.sc != null ? race.pit.sc.toFixed(1) + ' s' : 'not measured here, the green figure is used' }}.
             Under the VSC: {{ race.pit.vsc != null ? race.pit.vsc.toFixed(1) + ' s' : 'not measured here, the green figure is used' }}.
             A tyre change during a red flag is free. A stop left where it really was keeps what it really cost.

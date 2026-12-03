@@ -185,7 +185,9 @@ export function buildRaceClock({ laps, replay, results = null, pitLoss = null })
 
     // The order at the line is the order of the positions in laps.json. A car with no
     // position on a lap (a retiring car's last lap, usually) crosses after those that have one.
-    const ranked = running.slice().sort((a, b) => (a.data.position[n] || 99) - (b.data.position[n] || 99) || a.times[n] - b.times[n])
+    // A car with no row for a lap in the middle of its race (a hole in the source, e.g. 8 cars
+    // on 2026 R22 lap 22) is left out of the ordering and keeps its own interpolated time.
+    const ranked = running.filter(d => d.data.position[n] || n >= d.data.laps).sort((a, b) => (a.data.position[n] || 99) - (b.data.position[n] || 99) || a.times[n] - b.times[n])
     for (let i = 1; i < ranked.length; i++) {
       const floor = ranked[i - 1].times[n] + NUDGE_S
       if (ranked[i].times[n] < floor) {
