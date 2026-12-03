@@ -242,6 +242,8 @@ def test_describe_changes():
     assert new_races == ['2026/14']                      # R13 was only modified
     assert build.describe_changes(['M\tfrontend/public/data/manifest.json']) == (
         'data: refresh manifest', [])
+    assert build.describe_changes(['M\tfrontend/public/data/2026/season.json']) == (
+        'data: refresh standings', [])
 
 
 # ── Safety Car / VSC pit loss ─────────────────────────────────────────────────

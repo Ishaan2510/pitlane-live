@@ -10,6 +10,8 @@ File shapes are documented in pipeline/SCHEMA.md.
     python pipeline/build.py --year 2024 --year 2025 --year 2026 --skip-existing   # backfill
     python pipeline/build.py --manifest-only             # rebuild manifest.json from disk
 
+Every build ends with pipeline/season.py, which rebuilds {year}/season.json.
+
     --force            rebuild sessions that are already on disk
     --sessions R,Q     limit sessions (R Race, Q Qualifying, S Sprint, SQ Sprint Qualifying)
     --source auto      auto (default): FastF1 for sessions already in the local FastF1 cache,
@@ -953,7 +955,9 @@ def describe_changes(name_status_lines):
     ]
     if not labels:
         quarantine = any(line.replace('\\', '/').endswith('pipeline/quarantine.json') for line in name_status_lines)
-        message = 'data: update quarantine' if quarantine else 'data: refresh manifest'
+        standings = any(line.rstrip().endswith(('season.json', 'career.json')) for line in name_status_lines)
+        message = ('data: update quarantine' if quarantine else
+                   'data: refresh standings' if standings else 'data: refresh manifest')
     elif len(labels) <= 3:
         message = 'data: ' + '; '.join(labels)
     else:
@@ -1011,9 +1015,11 @@ def main(argv=None):
     enable_cache()
 
     quarantine, events, outcomes = read_json(QUARANTINE_FILE) or {}, [], []
+    rounds_total = {}
     for year in years:
         log(f'== {year} ==')
         schedule = fastf1.get_event_schedule(year, include_testing=False)
+        rounds_total[year] = len(schedule)
         for _, event in schedule.iterrows():
             round_num = int(event['RoundNumber'])
             if args.round_num and round_num != args.round_num:
@@ -1029,6 +1035,8 @@ def main(argv=None):
     write_json(QUARANTINE_FILE, dict(sorted(quarantine.items())))
     write_json(EVENTS_FILE, events)
     manifest = rebuild_manifest()
+    import season   # standings, form and head-to-heads from the results now on disk (SCHEMA.md)
+    season.run(rounds_total=rounds_total, log=log)
     status = [st for _, st, _ in outcomes]
     log(f'done: {status.count("built")} built, {status.count("quarantined")} quarantined, '
         f'{status.count("held")} held, {status.count("not ready")} not ready, {status.count("network")} '

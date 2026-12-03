@@ -11,13 +11,13 @@
   ],
   "headers": [
     {
-      "source": "/data/manifest.json",
+      "source": "/data/(manifest\\.json|career\\.json|[0-9]{4}/season\\.json)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }
       ]
     },
     {
-      "source": "/data/((?!manifest\\.json$).*)",
+      "source": "/data/((?!manifest\\.json$|career\\.json$|[0-9]{4}/season\\.json$).*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]

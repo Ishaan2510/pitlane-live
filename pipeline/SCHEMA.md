@@ -6,6 +6,7 @@ coordinates FastF1 track units of 1/10 m (1 decimal). Missing values are `null`.
 
 ```
 manifest.json
+{year}/season.json                          standings, form, head-to-heads (pipeline/season.py)
 {year}/{round}/event.json
 {year}/{round}/circuit.json                 from the Race session
 {year}/{round}/race/replay.json
@@ -253,6 +254,93 @@ races with too many unknown compounds.
   "validation": { "lodo_mae_s": 0.54, "stint_mae_s": 7.4, "n_drivers": 19 }
 }
 ```
+
+## {year}/season.json
+
+Written by `pipeline/season.py` for 2024, 2025 and 2026 at the end of every build and again
+in the workflow's publish job. Built only from the `race/`, `sprint/` and `quali/`
+`results.json` files above: no other source. A round counts once its race is built.
+
+```json
+{
+  "year": 2026, "through_round": 20, "through_name": "São Paulo Grand Prix",
+  "rounds_total": 23, "built_at": "2026-11-09T21:04:11Z",
+  "rounds": [ { "round": 1, "name": "Australian Grand Prix" } ],
+  "drivers": [
+    { "code": "ANT", "number": "12", "first_name": "Kimi", "last_name": "Antonelli", "country": "ITA",
+      "team": "Mercedes", "team_color": "#00D7B6", "position": 1, "points": 427, "wins": 10,
+      "podiums": 17, "poles": 8, "sprint_wins": 1, "dnfs": 1, "best_finish": 1,
+      "avg_finish": 2.71, "avg_grid": 3.91,
+      "form": [ { "round": 18, "name": "United States Grand Prix", "position": 1, "grid": 1,
+                  "status": "FIN", "points": 25 } ],
+      "points_after": [25, 43, 58] }
+  ],
+  "constructors": [ { "team": "Mercedes", "team_color": "#00D7B6", "position": 1, "points": 709,
+                      "wins": 13, "podiums": 26, "drivers": ["ANT", "RUS"],
+                      "driver_points": { "ANT": 427, "RUS": 282 } } ],
+  "teammates": [ { "team": "Mercedes", "drivers": ["ANT", "RUS"], "rounds_compared": 22,
+                   "points": [427, 282], "race_h2h": [13, 5], "race_compared": 18,
+                   "quali_h2h": [12, 10], "quali_compared": 22, "avg_quali_gap_s": -0.005 } ]
+}
+```
+
+How every number is counted:
+
+- **Points** are the sum of the `points` field of the race and sprint `results.json` files.
+  Nothing is added or taken away by hand, so a penalty applied after our results were
+  built is not in them (the Jolpica cross-check below catches that).
+- **Order and ties.** Drivers and constructors are ordered by points. Equal points are
+  broken the way the championship does it: more race wins, then more second places, then
+  more thirds, and so on down the classification. Only Grand Prix results count for this,
+  not sprints. If that still does not separate them, alphabetical by code / team name.
+- **Wins, podiums, best_finish, avg_finish** use classified Grand Prix finishing positions
+  only (sprints are `sprint_wins`). A car that retired but covered enough laps to be
+  classified counts with its classified place.
+- **Poles** are the fastest driver in qualifying (`position` 1 in `quali/results.json`),
+  before any grid penalty. A driver who took pole and started further back still has it.
+  Sprint qualifying does not count.
+- **dnfs** counts every Grand Prix the driver started and retired from, classified or not.
+  A disqualification or a car that did not start is not a DNF.
+- **avg_grid** is the mean Grand Prix grid slot; pit lane starts (grid 0) and non-starters
+  are left out.
+- **form** is the driver's last five Grands Prix: `position` is the classified place
+  (`null` if not classified), `status` is `FIN`, `DNF`, `DNS` or `DSQ`, `points` is race
+  plus sprint points of that weekend.
+- **points_after** has one value per entry of `rounds`: cumulative points after that round,
+  `null` before the driver's first race of the season.
+- **A driver who changed team or missed rounds**: the standings use every result they
+  have. `team` is the team of their latest race. A replaced driver stays in `drivers[]`.
+  Constructor points are credited to the team each result was scored for, and the
+  constructor's `drivers[]` lists everyone who raced for it; `driver_points` is how many
+  of the team's points each of them scored for it.
+- **teammates[]**: one per team, the two drivers who raced together for it in the most
+  rounds (a tie goes to the later pairing: a one-race stand-in does not replace the season's
+  pairing), in championship order (`a`, `b` = `drivers[0]`, `drivers[1]`; every pair of numbers is a to
+  b). Everything is counted over the rounds where both raced for that team
+  (`rounds_compared`): `points` is their race plus sprint points in those rounds only.
+  - `race_h2h`: a round counts only when both cars were classified; the higher place wins
+    it (`race_compared` rounds counted).
+  - `quali_h2h`: a round counts only when both set a time. They are compared in the last
+    segment both reached: both in Q3 compares Q3 times, one out in Q2 compares Q2 times,
+    and so on (`quali_compared` rounds counted).
+  - `avg_quali_gap_s`: mean of a's time minus b's in that segment (negative: a quicker).
+    One wet or red-flagged session can move it a long way in a short sample.
+  - A team that never had two cars in the same race has no entry.
+
+Validation (`validate_season` in `pipeline/validate.py`, run before writing and by
+`python pipeline/validate.py`): the points each round adds up to what that round's race and
+sprint `results.json` say, driver and constructor positions are 1..n with no gaps and hold
+the same total, and every driver in the latest race is in `drivers[]`.
+
+Cross-check (`cross_check_season`, needs the network): driver and constructor points are
+compared with Jolpica's standings after the same round
+(`https://api.jolpi.ca/ergast/f1/{year}/{round}/driverStandings.json` and
+`constructorStandings.json`). Any difference is printed and that year's file is not
+written: the last good one stays. When Jolpica has not published that round yet or cannot
+be reached, season.py prints a warning and writes the file anyway.
+
+Names and country codes come from `pipeline/drivers.json` (they are not in results.json);
+a code missing there is published with the code as `last_name` and a warning.
 
 ## Validation gate
 
