@@ -1,13 +1,10 @@
 <template>
-  <!-- The frame every Debrief chart sits in: title, one-line caption, an "i" note on
-       how it was computed, the hover tooltip and the "Open in replay" action. -->
+  <!-- The frame every Debrief chart sits in: title, one-line caption, the "i" help panel
+       on how to read it, the hover tooltip and the "Open in replay" action. -->
   <section class="chart-frame">
     <header class="cf-head">
       <h2 class="cf-title">{{ title }}</h2>
-      <details class="cf-note">
-        <summary aria-label="How this was computed" title="How this was computed">i</summary>
-        <p>{{ note }}</p>
-      </details>
+      <ChartHelp class="cf-note" :help="help" :title="title.toLowerCase()" />
       <p class="cf-caption">{{ caption }}</p>
       <div v-if="$slots.controls" class="cf-controls"><slot name="controls" /></div>
     </header>
@@ -30,10 +27,12 @@
 </template>
 
 <script setup>
+import ChartHelp from './ChartHelp.vue'
+
 defineProps({
   title:   { type: String, required: true },
   caption: { type: String, required: true },
-  note:    { type: String, required: true },
+  help:    { type: Object, required: true },   // an entry of content/chartHelp.js
   chart:   { type: Object, default: null },   // useChart() result
   empty:   { type: String, default: '' },     // shown instead of the chart when there is nothing to draw
 })
@@ -47,37 +46,7 @@ defineProps({
 .cf-caption { grid-column: 1 / -1; margin-top: 0.35rem; font-family: 'Work Sans', sans-serif; font-size: 0.8rem; line-height: 1.45; color: var(--text-secondary); }
 .cf-controls { grid-column: 1 / -1; margin-top: 0.6rem; }
 
-.cf-note { grid-column: 2; grid-row: 1; position: relative; }
-.cf-note summary {
-  list-style: none;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-secondary);
-  color: var(--text-secondary);
-  font-family: 'DM Mono', monospace;
-  font-size: 0.7rem;
-  cursor: pointer;
-  user-select: none;
-}
-.cf-note summary::-webkit-details-marker { display: none; }
-.cf-note[open] summary, .cf-note summary:hover { border-color: var(--accent); color: var(--accent); }
-.cf-note p {
-  position: absolute;
-  right: 0;
-  top: 28px;
-  z-index: 5;
-  width: min(300px, 78vw);
-  padding: 0.7rem 0.8rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border-secondary);
-  font-family: 'Work Sans', sans-serif;
-  font-size: 0.76rem;
-  line-height: 1.5;
-  color: var(--text-primary);
-}
+.cf-note { grid-column: 2; grid-row: 1; }
 
 .cf-body { position: relative; min-width: 0; }
 .cf-body > :deep(svg) { display: block; width: 100%; overflow: visible; }

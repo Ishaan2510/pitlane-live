@@ -2,7 +2,7 @@
   <ChartFrame
     title="Race pace"
     :caption="caption"
-    note="Clean laps only: green flag for the whole lap, is_accurate, not an in-lap or out-lap, not lap 1. The box runs from the first to the third quartile with the median marked; the whiskers reach the furthest laps within 1.5 times the box width. Drivers are sorted by median, and the number on the right is the gap to the fastest median with the count of laps used."
+    :help="HELP.pace"
     :chart="chart"
     :empty="rows.length ? '' : 'No clean laps to compare for the selected drivers.'"
   >
@@ -34,6 +34,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed } from 'vue'
 import { ticks as niceTicks } from 'd3-array'
 import { useChart } from '@/composables/useChart'

@@ -2,7 +2,7 @@
   <ChartFrame
     title="Strategy overview"
     caption="Each driver's race as tyre stints, in finishing order. A break between two blocks is a pit stop. WHAT IF? opens the Strategy tab on that driver."
-    note="Stints come from the stint column of laps.json; the colour is the compound fitted. Tyre age at a stop is the tyre_life of the last lap of the stint, so it counts laps a used set had already done. Shaded columns are Safety Car, VSC and red-flag laps."
+    :help="HELP.strategy"
     :chart="chart"
     :empty="rows.length ? '' : 'No drivers selected.'"
   >
@@ -56,6 +56,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useChart } from '@/composables/useChart'

@@ -61,7 +61,7 @@
         class="wide"
         title="Gap to the real race"
         :caption="`${driver}'s race time on your call minus their real race time, lap by lap. Below zero is ahead of where they really were. The band is where 80% of the simulations fall; ticks mark the stops (solid: your call, dashed: real).`"
-        note="Cumulative time of the alternative minus cumulative time of the real race at the end of each lap. The line is the model's own value; the band runs from the 10th to the 90th percentile of the Monte Carlo runs at that lap. Laps under Safety Car, VSC or red flag keep their real times."
+        :help="HELP.simGap"
         :aria-label="`Gap of ${driver}'s alternative race to their real race by lap`"
         :drivers="gapLines"
         :series="gapSeries"
@@ -84,7 +84,7 @@
       <LapLineChart
         title="Position by lap"
         :caption="`${driver}'s real position (dashed) and on your call (red), with the rest of the field as it raced.`"
-        note="The alternative's position at each lap is the real position plus the places gained or lost when the new cumulative time is compared with every other car's real time at the end of the same lap. Nobody else reacts: there is no overtaking model."
+        :help="HELP.simPosition"
         :aria-label="`Position by lap: ${driver} real and alternative against the field`"
         :drivers="posLines"
         :series="posSeries"
@@ -100,7 +100,7 @@
       <LapLineChart
         title="Lap times"
         :caption="`${driver}'s real laps (dashed) and on your call (solid), coloured by the tyre on the car. Pit laps and Safety Car laps run off the top.`"
-        note="Each alternative lap is the real lap minus the model's time for the tyres really on the car plus the model's time for the tyres on your call. Where the two lines sit on top of each other the tyres are the same as in the real race."
+        :help="HELP.simLaps"
         :aria-label="`Lap times by lap: ${driver} real and alternative, by compound`"
         :drivers="timeLines"
         :series="timeSeries"
@@ -191,6 +191,7 @@ import { notSimulable } from '@/lib/tyreModel'
 import { buildSimRace, actualStints, makeStints, parseStrategy, formatStrategy, SIM_RUNS } from '@/lib/strategySim'
 import { fmtGap, fmtLapTime, tyreClass, tyreName } from '@/lib/format'
 import { DEBRIEF } from '@/composables/useChart'
+import { HELP } from '@/content/chartHelp'
 import StatePanel from '@/components/StatePanel.vue'
 import LapLineChart from '@/components/charts/LapLineChart.vue'
 import StrategyEditor from '@/components/strategy/StrategyEditor.vue'

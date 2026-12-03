@@ -4,7 +4,10 @@
     <template v-if="result">
       <div class="v-head">
         <span class="v-kicker">VERDICT</span>
-        <span class="conf-tag" :class="result.confidence.level">{{ result.confidence.level }} confidence</span>
+        <span class="v-tags">
+          <span class="conf-tag" :class="result.confidence.level">{{ result.confidence.level }} confidence</span>
+          <ChartHelp :help="HELP.verdict" title="verdict" />
+        </span>
       </div>
 
       <p class="v-line">{{ headline }}</p>
@@ -46,6 +49,8 @@
 import { computed } from 'vue'
 import { fmtGap } from '@/lib/format'
 import { SIM_RUNS } from '@/lib/strategySim'
+import { HELP } from '@/content/chartHelp'
+import ChartHelp from '@/components/charts/ChartHelp.vue'
 
 const props = defineProps({
   result:  { type: Object, default: null },     // simulate() result
@@ -92,6 +97,7 @@ const notes = computed(() => props.result.flags.filter(x => x.text !== props.res
 .verdict { border: 1px solid var(--border-secondary); padding: 1rem 1.1rem; min-width: 0; transition: opacity var(--dur-base) var(--ease); }
 .verdict.pending { opacity: 0.6; }
 .v-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.v-tags { display: flex; align-items: center; gap: 0.5rem; }
 .v-kicker { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 0.2em; color: var(--accent-hover); }
 .v-line { margin-top: 0.5rem; font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; letter-spacing: 0.03em; color: var(--text-primary); text-transform: uppercase; }
 .v-range { margin-top: 0.35rem; font-family: 'DM Mono', monospace; font-size: 0.74rem; letter-spacing: 0.06em; color: var(--text-primary); }

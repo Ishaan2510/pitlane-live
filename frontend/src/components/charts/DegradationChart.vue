@@ -2,7 +2,7 @@
   <ChartFrame
     title="Tyre degradation"
     :caption="caption"
-    note="From tyre_model.json: one least-squares fit across the field, lap time = driver pace + fuel × lap + compound offset + deg × tyre age. Only clean laps are used (green all lap, accurate, not deleted, no in or out laps, not lap 1, not the first lap after a restart, within 107% of the driver's median). Each point is a lap with the driver's pace and the fuel effect taken out, so what is left is the tyre. Zero is a new set of the most-used compound. Confidence follows the laps and drivers behind each compound and how tightly the deg rate is known."
+    :help="HELP.degradation"
     :chart="chart"
     :empty="empty"
   >
@@ -49,6 +49,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed } from 'vue'
 import { scaleLinear } from 'd3-scale'
 import { quantile, ticks as niceTicks } from 'd3-array'

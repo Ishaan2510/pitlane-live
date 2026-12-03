@@ -2,7 +2,7 @@
   <ChartFrame
     title="Pit stops"
     caption="Every stop of the race: what it cost against a normal stop at this track, and whether the driver came out ahead or behind."
-    note="Time lost is in-lap plus out-lap minus two normal laps, from pit_loss.json; it is only measured for stops with clean laps either side. Against median compares a green-flag stop with the green-flag median, and a stop with both laps under the Safety Car (or both under the VSC) with that median, which is measured against the cars that stayed out. Positions are the lap before the stop and the lap after it. Tyre changes made during a red flag are not counted as stops."
+    :help="HELP.pits"
     :empty="rows.length ? '' : 'No pit stops for the selected drivers.'"
   >
     <template #controls>
@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed, inject, ref } from 'vue'
 import { DEBRIEF } from '@/composables/useChart'
 import { fmtGap, tyreClass, tyreName } from '@/lib/format'
