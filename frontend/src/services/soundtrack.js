@@ -125,7 +125,10 @@ export function toggle() {
   else player?.playVideo?.()
 }
 
+const MOBILE = '(max-width: 480px)'   // same breakpoint as SoundDock's phone layout
+
 function open() {
+  if (window.matchMedia(MOBILE).matches) sound.minimised = true   // phones open on the small player; desktop keeps its last choice
   sound.open = true
   sound.openedBefore = true
   write('localStorage', OPENED_KEY, '1')

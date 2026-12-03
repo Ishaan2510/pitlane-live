@@ -4,6 +4,7 @@
        Profile setting can turn it off so only the music plays ("hidden"). -->
   <aside
     v-show="sound.open"
+    ref="dock"
     class="dock"
     :class="{ minimised: sound.minimised, hidden: !sound.showDock }"
     :aria-hidden="!sound.showDock"
@@ -53,11 +54,30 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { sound, currentTrack, setHost, toggle, next, toggleMute, close } from '@/services/soundtrack'
 
 const video = ref(null)
-onMounted(() => setHost(video.value))
+const dock  = ref(null)
+
+// The page keeps this much room at the bottom while the dock is open (App.vue reads
+// --dock-space), so the dock never covers the last row of content.
+let observer = null
+function measure() {
+  const box = dock.value?.getBoundingClientRect()
+  const space = box?.height ? Math.ceil(window.innerHeight - box.top) : 0
+  document.documentElement.style.setProperty('--dock-space', space + 'px')
+}
+onMounted(() => {
+  setHost(video.value)
+  observer = new ResizeObserver(measure)
+  observer.observe(dock.value)
+  window.addEventListener('resize', measure)
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('resize', measure)
+})
 
 const track   = computed(currentTrack)
 const playing = computed(() => sound.status === 'playing' || sound.status === 'buffering')
@@ -149,12 +169,23 @@ const statusLabel = computed(() => ({
 .dock-btn svg { width: 14px; height: 14px; fill: currentColor; }
 .dock-btn .line { fill: none; stroke: currentColor; stroke-width: 1.5; }
 
+/* Phones. Expanded: one row along the bottom, the 200 x 200 video on the left and the
+   song and controls on the right (about 220 px tall). Minimised: the video alone in the
+   bottom-right corner with expand and close in a column beside it. */
 @media (max-width: 480px) {
-  .dock { left: 12px; right: 12px; bottom: 12px; }
-  .dock-panel { width: auto; flex: 1; }
-  .minimised.dock { left: 50%; right: auto; transform: translateX(-50%); }
+  .dock { left: 8px; right: 8px; bottom: 8px; gap: 8px; padding: 8px; }
+  .dock-panel { width: auto; flex: 1; gap: 8px; }
+  .minimised.dock { left: auto; }
   .minimised .dock-panel { flex: none; width: 32px; }
-  .dock-title { font-size: 1.25rem; }
+  .dock-label { margin-bottom: 4px; }
+  .dock-title {
+    font-size: 1.15rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .dock-artist { margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
