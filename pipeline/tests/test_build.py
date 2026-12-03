@@ -415,3 +415,10 @@ def test_merge_quarantine_keeps_each_year_from_its_own_job(tmp_path):
     assert events == [{'event': 'released', 'session': '2025 R1 R'}]
     assert build.read_json(path) == q
 
+
+def test_earlier_circuit_supplies_rotation_when_multiviewer_is_down(tmp_path):
+    for year, rnd, rotation in ((2024, 8, 315.0), (2025, 8, 316.0), (2026, 6, None)):
+        build.write_json(tmp_path / str(year) / str(rnd) / 'event.json', {'year': year, 'round': rnd, 'circuit': 'Monte Carlo'})
+        build.write_json(tmp_path / str(year) / str(rnd) / 'circuit.json', {'rotation': rotation, 'corners': [{'number': year}]})
+    assert build.earlier_circuit('Monte Carlo', tmp_path) == (316.0, [{'number': 2025}])
+    assert build.earlier_circuit('Madring', tmp_path) == (None, [])

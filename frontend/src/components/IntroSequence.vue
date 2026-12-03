@@ -29,6 +29,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { introPlays, introFinished } from '@/services/intro'
 import { getSchedule } from '@/services/schedule'
 import { getManifest, getCircuit } from '@/services/data'
+import { trackPath } from '@/lib/trackProjection'
 
 // Timeline in ms. Lights come on one by one, go out together, the outline draws, the
 // overlay fades. Keep in step with the CSS below.
@@ -52,21 +53,6 @@ const within = (promise, ms) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), ms)),
 ])
 
-function toPath({ points, rotation }) {
-  const a = (rotation || 0) * Math.PI / 180
-  const cos = Math.cos(a), sin = Math.sin(a)
-  // FastF1 rotation convention; y is flipped because SVG y points down.
-  const pts = points.map(p => [p.x * cos - p.y * sin, -(p.x * sin + p.y * cos)])
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
-  const minX = Math.min(...xs), minY = Math.min(...ys)
-  const spanX = (Math.max(...xs) - minX) || 1, spanY = (Math.max(...ys) - minY) || 1
-  const scale = Math.min((W - 2 * PAD) / spanX, (H - 2 * PAD) / spanY)
-  const ox = (W - spanX * scale) / 2, oy = (H - spanY * scale) / 2
-  return 'M' + pts
-    .map(([x, y]) => `${(ox + (x - minX) * scale).toFixed(1)} ${(oy + (y - minY) * scale).toFixed(1)}`)
-    .join('L') + 'Z'
-}
-
 // Most recent event at the next race's venue. Two rounds of requests at 600 ms each
 // finish before lights out, so the intro never waits on them.
 async function loadOutline() {
@@ -78,7 +64,7 @@ async function loadOutline() {
   const event = next && manifest.events.find(e => e.location === next.location)
   if (!event) return
   const circuit = await within(getCircuit(event.year, event.round), FETCH_BUDGET)
-  if (circuit?.points?.length > 1) loaded = { d: toPath(circuit), name: next.name }
+  if (circuit?.points?.length > 1) loaded = { d: trackPath(circuit, W, H, PAD), name: next.name }
 }
 
 function lightsOut() {

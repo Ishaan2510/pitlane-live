@@ -576,7 +576,10 @@ def build_circuit(source, name):
                 nearest = min(points, key=lambda p: (p['x'] - c['x']) ** 2 + (p['y'] - c['y']) ** 2)
                 c['distance'] = float(nearest['distance'])
     except Exception as e:
-        log(f'    WARNING circuit_info unavailable ({e}); writing outline without corners')
+        # MultiViewer is sometimes down: the same circuit's last outline has the same frame
+        rotation, corners = earlier_circuit(source.event()['circuit'])
+        log(f'    WARNING circuit_info unavailable ({e}); '
+            + (f'rotation and corners from an earlier race here' if rotation is not None else 'no rotation or corners'))
     return {
         'name':           name,
         'driver':         tel.attrs.get('driver'),
@@ -586,6 +589,18 @@ def build_circuit(source, name):
         'corners':        corners,
         'points':         points,
     }
+
+
+def earlier_circuit(circuit, out_dir=None):
+    """(rotation, corners) of the latest circuit.json at this circuit that has a rotation,
+    or (None, [])."""
+    found = []
+    for path in (out_dir or OUT_DIR).glob('*/*/event.json'):
+        ev = read_json(path) or {}
+        c = read_json(path.parent / 'circuit.json') or {}
+        if circuit and ev.get('circuit') == circuit and c.get('rotation') is not None:
+            found.append(((ev['year'], ev['round']), c['rotation'], c.get('corners') or []))
+    return max(found)[1:] if found else (None, [])
 
 
 def build_quali_fastest(source):
