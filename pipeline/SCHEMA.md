@@ -205,6 +205,11 @@ Measured cost of a pit stop at this track. A stop is a lap with `pit_stop` in `l
   non-pit lap of the stint that ended with the stop (whole race if that stint has fewer
   than 3 such laps). `median_loss_s` is the median over these stops. A green stop that
   cost more than 60 s was a repair or a penalty: it is listed as `slow` and left out.
+- Any stop with more than 10 s stationary in the box (OpenF1's `stop_duration`; FastF1 has
+  no stop times) was a repair or a served penalty: also `slow`, left out of every median.
+- When no clean green stop was measured, `median_loss_s` is the latest earlier measured
+  green median at the same circuit and `median_loss_from` names that race (`"2025 R22"`);
+  `green_stops` is then 0. `median_loss_from` is `null` when the median was measured here.
 - **Safety Car stops** (`sc`: both the in-lap and the out-lap saw the Safety Car) and
   **VSC stops** (`vsc`: both laps saw the VSC and neither saw the Safety Car), reported
   separately: a green lap is the wrong yardstick, so `ref_lap` is half the median
@@ -218,7 +223,7 @@ Measured cost of a pit stop at this track. A stop is a lap with `pit_stop` in `l
 
 ```json
 {
-  "median_loss_s": 18.968, "median_loss_sc_s": null, "median_loss_vsc_s": null,
+  "median_loss_s": 18.968, "median_loss_from": null, "median_loss_sc_s": null, "median_loss_vsc_s": null,
   "green_stops": 36, "sc_stops": 0, "vsc_stops": 0,
   "stops": [
     { "driver": "HUL", "lap": 12, "in_lap_s": 96.743, "out_lap_s": 78.279,

@@ -162,6 +162,7 @@ export function buildSimRace({ laps, clock, model, pitLoss = null, results = nul
       green: fromRace ? pitLoss.median_loss_s : DEFAULT_PIT_LOSS_S,
       source: fromRace ? 'race' : 'default',          // 'default': this race has no measured green stop
       greenStops: pitLoss?.green_stops || 0,
+      from: pitLoss?.median_loss_from || null,        // 'YYYY Rn' when the race had no clean green stop
       sc: pitLoss?.median_loss_sc_s ?? null,
       vsc: pitLoss?.median_loss_vsc_s ?? null,
       inShare: shares.length >= MIN_SAMPLES ? Math.min(0.9, Math.max(0.1, median(shares))) : 0.3,

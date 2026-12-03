@@ -28,6 +28,10 @@
 // Draws the circuit and the cars. It does not decide where the cars are: the parent
 // passes raceClock.stateAt() to setCars() every frame, and a car sits at
 // fraction * total_distance along circuit.json's outline (one point every 10 m).
+// Track coordinates go to the screen through lib/trackProjection (rotate, flip y), the
+// same projection the intro uses.
+
+import { trackProjection } from '@/lib/trackProjection'
 
 const MIN_ZOOM = 0.4
 const MAX_ZOOM = 4.0
@@ -59,11 +63,7 @@ export default {
     // Not reactive on purpose: these change every frame
     this.ctx = null
     this.cars = []
-    this.baseScale = 1
-    this.scale = 1          // baseScale * zoom, and the offsets that keep the track centred
-    this.offsetX = 0
-    this.offsetY = 0
-    this.bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 }
+    this.proj = null        // trackProjection of the circuit fitted to the canvas
     this.resizeObserver = null
   },
 
@@ -114,38 +114,38 @@ export default {
     },
 
     computeBaseTransform() {
-      const coords = this.circuitData?.points
-      if (!coords?.length) return
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
-      for (const c of coords) {
-        if (c.x < minX) minX = c.x
-        if (c.x > maxX) maxX = c.x
-        if (c.y < minY) minY = c.y
-        if (c.y > maxY) maxY = c.y
-      }
-      this.bounds = { minX, maxX, minY, maxY }
-      const padding = Math.min(60, this.canvasWidth * 0.1)
-      const scaleX  = (this.canvasWidth  - 2 * padding) / (maxX - minX)
-      const scaleY  = (this.canvasHeight - 2 * padding) / (maxY - minY)
-      this.baseScale = Math.min(scaleX, scaleY)
+      if (!this.circuitData?.points?.length) { this.proj = null; return }
+      this.proj = trackProjection(this.circuitData, {
+        width: this.canvasWidth, height: this.canvasHeight, padding: Math.min(60, this.canvasWidth * 0.1),
+      })
     },
 
-    updateTransform() {
-      this.scale   = this.baseScale * this.zoomLevel
-      this.offsetX = this.canvasWidth  / 2 - (this.bounds.minX + this.bounds.maxX) / 2 * this.scale
-      this.offsetY = this.canvasHeight / 2 - (this.bounds.minY + this.bounds.maxY) / 2 * this.scale
+    // Canvas position of a track point at the current zoom
+    screen(p) {
+      return this.proj.toScreen(p.x, p.y, this.zoomLevel)
+    },
+
+    // Unit normal on screen at outline point i, pointing to the inside of the circuit.
+    // Worked out after the projection: the y flip reverses winding, so a normal taken in
+    // track coordinates would point the wrong way. The tangent spans +-3 points (~60 m)
+    // because neighbouring points can repeat where the position feed is sparse.
+    normalAt(i) {
+      const coords = this.circuitData.points, n = coords.length
+      const a = this.screen(coords[(i - 3 + n) % n]), b = this.screen(coords[(i + 3) % n])
+      const dx = b.x - a.x, dy = b.y - a.y
+      const k = this.proj.inward / (Math.hypot(dx, dy) || 1)
+      return { nx: -dy * k, ny: dx * k }
     },
 
     // ── Draw ─────────────────────────────────────────────────────────────────
     draw() {
       const ctx = this.ctx
       if (!ctx) return
-      this.updateTransform()
 
       ctx.fillStyle = '#0a0a0a'
       ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight)
 
-      if (this.circuitData?.points?.length) this.drawRealTrack()
+      if (this.proj) this.drawRealTrack()
       else this.drawGenericTrack()
 
       this.drawCars()
@@ -153,11 +153,9 @@ export default {
 
     tracePath() {
       const coords = this.circuitData.points
-      const sc = this.scale, ox = this.offsetX, oy = this.offsetY
       this.ctx.beginPath()
       for (let i = 0; i < coords.length; i++) {
-        const x = coords[i].x * sc + ox
-        const y = coords[i].y * sc + oy
+        const { x, y } = this.screen(coords[i])
         i === 0 ? this.ctx.moveTo(x, y) : this.ctx.lineTo(x, y)
       }
     },
@@ -165,7 +163,6 @@ export default {
     drawRealTrack() {
       const ctx = this.ctx
       const coords = this.circuitData.points
-      const sc = this.scale, ox = this.offsetX, oy = this.offsetY
       const z = this.zoomLevel
 
       ctx.lineCap  = 'round'
@@ -190,11 +187,8 @@ export default {
 
       // Start / Finish line
       if (coords.length >= 2) {
-        const x1 = coords[0].x * sc + ox, y1 = coords[0].y * sc + oy
-        const x2 = coords[1].x * sc + ox, y2 = coords[1].y * sc + oy
-        const dx = x2 - x1, dy = y2 - y1
-        const len = Math.hypot(dx, dy) || 1
-        const nx = -dy / len, ny = dx / len
+        const { x: x1, y: y1 } = this.screen(coords[0])
+        const { nx, ny } = this.normalAt(0)
         const halfW = Math.max(10, 16 * z)
 
         ctx.strokeStyle = '#ffffff'
@@ -228,7 +222,7 @@ export default {
     // Canvas position of a car, or null when there is nothing to draw
     carPos(car) {
       const coords = this.circuitData?.points
-      if (!coords?.length) {
+      if (!this.proj) {
         // no circuit file: the same fraction round a plain oval
         const angle = car.fraction * Math.PI * 2 - Math.PI / 2
         return {
@@ -242,13 +236,11 @@ export default {
       const i0 = Math.floor(idx) % total
       const i1 = (i0 + 1) % total
       const f  = idx - Math.floor(idx)
-      const c0 = coords[i0], c1 = coords[i1]
-      const dx = c1.x - c0.x, dy = c1.y - c0.y
-      const len = Math.hypot(dx, dy) || 1
+      const s0 = this.screen(coords[i0]), s1 = this.screen(coords[i1])
       return {
-        x: (c0.x + dx * f) * this.scale + this.offsetX,
-        y: (c0.y + dy * f) * this.scale + this.offsetY,
-        nx: -dy / len, ny: dx / len,     // unit normal, to set pit-lane cars beside the track
+        x: s0.x + (s1.x - s0.x) * f,
+        y: s0.y + (s1.y - s0.y) * f,
+        ...this.normalAt(i0),            // to set pit-lane cars beside the track, on the inside
       }
     },
 

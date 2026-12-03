@@ -381,8 +381,9 @@ def resolve_positions(rows):
     return rows
 
 
-def lap_frame(timed_laps, drivers, stints, in_laps, positions, track_status, deleted, t0):
-    """The LAP_COLUMNS frame: OpenF1 laps merged with stints, pit stops, positions and track status."""
+def lap_frame(timed_laps, drivers, stints, in_laps, positions, track_status, deleted, t0, stationary=None):
+    """The LAP_COLUMNS frame: OpenF1 laps merged with stints, pit stops, positions and track status.
+    stationary: {(driver_number, in-lap): seconds stationary in the box} from the pit endpoint."""
     codes = dict(zip(drivers['DriverNumber'].astype(int), drivers['Driver']))
     teams = dict(zip(drivers['Driver'], drivers['Team']))
     df = timed_laps[timed_laps['driver_number'].isin(codes)].copy()
@@ -411,6 +412,7 @@ def lap_frame(timed_laps, drivers, stints, in_laps, positions, track_status, del
     marker = pd.Timedelta(0)
     out['PitOutTime'] = [marker if is_out else pd.NaT for is_out in out_lap]
     out['PitInTime'] = [marker if k in in_laps else pd.NaT for k in key]
+    out['StopDuration'] = [(stationary or {}).get(k, np.nan) for k in key]
 
     # Tyres
     tyres = {}
@@ -585,7 +587,8 @@ class OpenF1Source:
         try:
             return self._load()
         except Exception as e:
-            self.log(f'  {self.tag}: OpenF1 request failed ({type(e).__name__}: {e}) - skipped, next run retries')
+            self.error = f'{type(e).__name__}: {e}'        # build.py: network failure, not "not ready"
+            self.log(f'  {self.tag}: OpenF1 request failed ({self.error}) - skipped, next run retries')
             return False
 
     def _session_meta(self, code):
@@ -634,8 +637,10 @@ class OpenF1Source:
         self._track_status = track_status_frame(raw['race_control'], self.t0)
         self._positions = positions_at_lap_end(raw['position'], self._timed, self.codes)
         self._deleted = deleted_laps(raw['race_control'], raw['laps'])
+        stationary = {(p['driver_number'], p['lap_number']): p['stop_duration'] for p in raw['pit']
+                      if p.get('lap_number') and p.get('stop_duration') is not None}
         self._laps = lap_frame(self._timed, self._drivers, self._stints, in_laps, self._positions,
-                               self._track_status, self._deleted, self.t0)
+                               self._track_status, self._deleted, self.t0, stationary)
         self._results = result_frame(results, self._drivers, self._grid_rows(results),
                                      quali=self.code in ('Q', 'SQ'))
         return True

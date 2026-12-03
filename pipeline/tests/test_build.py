@@ -296,3 +296,129 @@ def test_pit_loss_leaves_repair_stops_out_of_the_green_median():
     out = build.build_pit_loss(pd.DataFrame(rows))
     assert out['median_loss_s'] is None and out['green_stops'] == 0
     assert out['stops'][0]['condition'] == 'slow'
+
+
+def las_vegas_2026_had(stationary):
+    """Hadjar, 2026 R21 (OpenF1): stopped under the lap 19 Safety Car, then again on lap 26
+    under green with 13.4 s in the box (a repair). That second stop was the race's only
+    green stop, so it alone made the 46.654 s median."""
+    times = {1: 104.315, 2: 99.546, 3: 99.392, 4: 99.122, 5: 98.778, 6: 99.584, 7: 98.594, 8: 98.868,
+             9: 99.433, 10: 99.702, 11: 97.838, 12: 97.854, 13: 98.132, 14: 98.391, 15: 99.113,
+             16: 97.489, 17: 97.756, 18: 98.075, 28: 97.67, 29: 97.386, 30: 97.012, 31: 99.527,
+             32: 97.151, 33: 97.036, 34: 96.896, 35: 96.736, 36: 96.373, 39: 96.309, 40: 98.425,
+             41: 97.864, 42: 96.56, 43: 96.6, 44: 96.491, 45: 96.268, 46: 96.095, 48: 96.652,
+             49: 96.148, 50: 96.233}                     # every clean green lap of his race
+    rows = [lap('HAD', n, t, stint=1 if n < 20 else 3) for n, t in times.items()]
+    rows += [lap('HAD', 19, 120.548, status='124', pit_in=True, StopDuration=3.4),
+             lap('HAD', 20, 155.158, stint=2, status='4', pit_out=True)]
+    rows += [lap('HAD', n, t, stint=2, status='4') for n, t in
+             {21: 162.223, 22: 153.465, 23: 153.998, 24: 150.284}.items()]
+    rows += [lap('HAD', 25, 148.895, stint=2, status='41'),
+             lap('HAD', 26, 114.059, stint=2, pit_in=True, StopDuration=stationary),
+             lap('HAD', 27, 128.189, stint=3, pit_out=True)]
+    return pd.DataFrame(rows)
+
+
+def test_pit_loss_las_vegas_2026_repair_stop_is_not_a_green_stop():
+    # with a normal stop time, the same laps give the published 46.654 s
+    assert build.build_pit_loss(las_vegas_2026_had(3.0))['median_loss_s'] == 46.654
+    out = build.build_pit_loss(las_vegas_2026_had(13.4))
+    assert [(s['lap'], s['condition']) for s in out['stops'] if s['lap'] == 26] == [(26, 'slow')]
+    assert out['median_loss_s'] is None and out['green_stops'] == 0
+    # no clean green stop: the circuit's last measured median stands in, and says so
+    out = build.build_pit_loss(las_vegas_2026_had(13.4), prior=(20.515, '2025 R22'))
+    assert (out['median_loss_s'], out['median_loss_from'], out['green_stops']) == (20.515, '2025 R22', 0)
+
+
+def test_circuit_pit_loss_takes_the_latest_earlier_race(tmp_path):
+    def race(year, rnd, circuit, loss, stops=10):
+        build.write_json(tmp_path / str(year) / str(rnd) / 'event.json', {'year': year, 'round': rnd, 'circuit': circuit})
+        build.write_json(tmp_path / str(year) / str(rnd) / 'race' / 'pit_loss.json',
+                         {'median_loss_s': loss, 'green_stops': stops})
+    race(2024, 22, 'Las Vegas', 21.591)
+    race(2025, 22, 'Las Vegas', 20.515)
+    race(2025, 23, 'Lusail', 26.0)
+    race(2026, 21, 'Las Vegas', 30.0, stops=0)        # itself a fallback: not a measurement
+    race(2027, 1, 'Las Vegas', 19.0)                  # later: not used
+    assert build.circuit_pit_loss('Las Vegas', 2026, 21, tmp_path) == (20.515, '2025 R22')
+    assert build.circuit_pit_loss('Las Vegas', 2027, 5, tmp_path) == (19.0, '2027 R1')
+    assert build.circuit_pit_loss('Monaco', 2026, 6, tmp_path) is None
+
+
+# ── quarantine ────────────────────────────────────────────────────────────────
+
+class FakeSource:
+    name = 'openf1'
+    loads = 0
+
+    def load(self):
+        FakeSource.loads += 1
+        return True
+
+    def event(self):
+        return {'circuit': 'Las Vegas'}
+
+
+def test_quarantine_lifecycle(tmp_path, monkeypatch):
+    event = {'RoundNumber': 21, 'EventName': 'Las Vegas Grand Prix', 'Country': 'USA', 'Location': 'Las Vegas',
+             'EventDate': pd.Timestamp('2026-11-21'), 'EventFormat': 'conventional'}
+    problems = ['pit loss 46.654 s is outside 10 to 45 s']
+    monkeypatch.setattr(build, 'OUT_DIR', tmp_path)
+    monkeypatch.setattr(build, 'pick_source', lambda *a: 'openf1')
+    monkeypatch.setattr(build, 'make_source', lambda *a: FakeSource())
+    monkeypatch.setattr(build, 'build_race_like', lambda src, y, ev, out, code: build.write_json(out / 'results.json', []))
+    monkeypatch.setattr(build, 'validate_session', lambda d: list(problems))
+    q, events, outcomes = {}, [], []
+
+    def run(force=False):
+        return build.build_event(2026, event, ['R'], force=force, quarantine=q, events=events, outcomes=outcomes)
+
+    assert run() == ([], [])                              # not a crash: the run still succeeds
+    entry = q['2026 R21 R']
+    assert (entry['year'], entry['round'], entry['session'], entry['attempts']) == (2026, 21, 'R', 1)
+    assert entry['reason'] == problems[0] and entry['first_seen'] == entry['last_seen']
+    assert events == [{'event': 'opened', 'session': '2026 R21 R', 'reason': problems[0]}]
+    assert outcomes[-1][:2] == ('2026 R21 R', 'quarantined')
+    assert not (tmp_path / '2026' / '21' / 'race').exists()          # never published
+
+    run()
+    assert q['2026 R21 R']['attempts'] == 2 and len(events) == 1      # same reason: no new event
+    problems[0] = 'laps.json has 49 laps, results.json says 50'
+    run()
+    assert events[-1]['event'] == 'changed' and events[-1]['previous'].startswith('pit loss')
+
+    q['2026 R21 R']['attempts'] = build.MAX_ATTEMPTS
+    FakeSource.loads = 0
+    run()
+    assert FakeSource.loads == 0 and outcomes[-1][1] == 'held'        # not retried
+    run(force=True)
+    assert FakeSource.loads == 1 and q['2026 R21 R']['attempts'] == build.MAX_ATTEMPTS + 1
+
+    problems.clear()                                                  # fixed: publishes and leaves quarantine
+    assert run(force=True) == (['R'], [])
+    assert q == {} and events[-1] == {'event': 'released', 'session': '2026 R21 R'}
+    summary = build.run_summary(outcomes, q)
+    assert '1 built' in summary and '| 2026 R21 R | held |' in summary
+
+
+def test_merge_quarantine_keeps_each_year_from_its_own_job(tmp_path):
+    path, events_path = tmp_path / 'quarantine.json', tmp_path / 'events.json'
+    entry = lambda y: {'year': y, 'round': 1, 'session': 'R', 'reason': 'x', 'first_seen': 't',
+                       'last_seen': 't', 'attempts': 1}
+    build.write_json(path, {'2024 R1 R': entry(2024), '2025 R1 R': entry(2025)})
+    build.write_json(tmp_path / 'art' / 'quarantine-2025' / 'quarantine.json', {})          # 2025 released
+    build.write_json(tmp_path / 'art' / 'quarantine-2025' / 'quarantine-events.json',
+                     [{'event': 'released', 'session': '2025 R1 R'}])
+    build.write_json(tmp_path / 'art' / 'quarantine-2026' / 'quarantine.json', {'2026 R1 R': entry(2026)})
+    q, events = build.merge_quarantine(tmp_path / 'art', path, events_path)
+    assert sorted(q) == ['2024 R1 R', '2026 R1 R']                    # 2024 untouched: no job for it
+    assert events == [{'event': 'released', 'session': '2025 R1 R'}]
+    assert build.read_json(path) == q
+
+
+def test_earlier_circuit_supplies_rotation_when_multiviewer_is_down(tmp_path):
+    for year, rnd, rotation in ((2024, 8, 315.0), (2025, 8, 316.0), (2026, 6, None)):
+        build.write_json(tmp_path / str(year) / str(rnd) / 'event.json', {'year': year, 'round': rnd, 'circuit': 'Monte Carlo'})
+        build.write_json(tmp_path / str(year) / str(rnd) / 'circuit.json', {'rotation': rotation, 'corners': [{'number': year}]})
+    assert build.earlier_circuit('Monte Carlo', tmp_path) == (316.0, [{'number': 2025}])
+    assert build.earlier_circuit('Madring', tmp_path) == (None, [])

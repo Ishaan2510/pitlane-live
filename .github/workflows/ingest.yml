@@ -11,6 +11,12 @@ name: Ingest race data
 #   secrets    ADMIN_KEY                  same value as ADMIN_KEY on Render
 #   variables  BACKEND_URL                e.g. https://pitlane-live-tmzh.onrender.com
 #              PUBLIC_DATA_BASE_URL       e.g. https://pitlane-live-f1.vercel.app/data
+#
+# A race or sprint that fails validation does not fail the run: build.py leaves it out,
+# records it in pipeline/quarantine.json (committed with the data) and the publish job
+# keeps one issue "Data quarantined: <year> R<round> <session>" open for it. After 10
+# attempts it is held until its entry is deleted or the workflow runs with `force`.
+# The run fails only on a crash, on every session failing to download, or on a failed push.
 
 on:
   workflow_dispatch:
@@ -37,6 +43,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 # Never two runs at once, so two runs never push at once.
 concurrency:
@@ -79,6 +86,7 @@ jobs:
           restore-keys: openf1-${{ steps.year.outputs.year }}-
 
       - name: Build
+        # Writes the run summary and pipeline/quarantine.json (+ this run's quarantine-events.json)
         env:
           YEAR: ${{ steps.year.outputs.year }}
           ROUND: ${{ !inputs.backfill && inputs.round || '' }}
@@ -94,6 +102,17 @@ jobs:
       - name: Validation gate
         if: ${{ !cancelled() }}
         run: python pipeline/validate.py
+
+      - name: Upload quarantine state
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quarantine-${{ steps.year.outputs.year }}
+          path: |
+            pipeline/quarantine.json
+            pipeline/quarantine-events.json
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Anything new?
         id: diff
@@ -147,6 +166,16 @@ jobs:
           pattern: '20*'
           path: frontend/public/data
 
+      - name: Download quarantine state
+        continue-on-error: true      # no artifact = the build crashed before writing it
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 'quarantine-*'
+          path: quarantine-artifacts
+
+      - name: Merge quarantine state
+        run: python pipeline/build.py --merge-quarantine quarantine-artifacts
+
       - name: Rebuild manifest from the folders on disk
         run: python pipeline/build.py --manifest-only
 
@@ -157,7 +186,7 @@ jobs:
       - name: Commit and push
         id: commit
         run: |
-          git add -A frontend/public/data
+          git add -A frontend/public/data pipeline/quarantine.json
           if git diff --cached --quiet; then
             echo "No data changes."
             exit 0
@@ -176,6 +205,16 @@ jobs:
           done
           echo "::error::Could not push the data commit to main"
           exit 1
+
+      # One open issue per quarantined session; a comment when its reason changes; closed
+      # when it publishes. After the push, so an issue is never closed for data not on main.
+      - name: Quarantine issues
+        if: ${{ !cancelled() && steps.commit.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python pipeline/quarantine_issues.py
 
       # Scoring problems are warnings: the data commit above has already landed.
       - name: Score new races

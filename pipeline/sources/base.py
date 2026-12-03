@@ -23,7 +23,8 @@ LAP_COLUMNS = [
     'TrackStatus',                         # every status code seen during the lap, e.g. '1', '124'
     'IsAccurate', 'Deleted',
     'SpeedI1', 'SpeedI2', 'SpeedFL', 'SpeedST',
-]
+    'StopDuration',                        # s stationary in the box, on the in-lap; NaN or absent
+]                                          # when the source has no stop times (FastF1)
 DRIVER_COLUMNS = ['Driver', 'DriverNumber', 'Team', 'TeamColor']
 STINT_COLUMNS = ['Driver', 'Stint', 'Compound', 'LapStart', 'LapEnd', 'TyreAgeAtStart']
 PIT_COLUMNS = ['Driver', 'LapNumber']                      # LapNumber = the in-lap
