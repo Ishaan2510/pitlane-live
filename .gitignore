@@ -55,3 +55,6 @@ brag-output/*.mp4
 
 # Final launch videos copied out of the worktree
 /launch-videos/
+
+# Pipeline: per-run quarantine changes, read by the ingest workflow
+pipeline/quarantine-events.json

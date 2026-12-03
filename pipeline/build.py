@@ -394,6 +394,7 @@ def build_weather(weather, lap_ends):
 
 MIN_STINT_GREEN_LAPS = 3
 MAX_NORMAL_STOP_S = 60        # a green stop that cost more was a repair or a penalty, not a tyre stop
+MAX_STATIONARY_S = 10         # longer in the box = a repair or a served penalty, not a tyre stop
 
 
 def stop_condition(in_status, out_status):
@@ -412,7 +413,7 @@ def stop_condition(in_status, out_status):
     return None
 
 
-def build_pit_loss(laps):
+def build_pit_loss(laps, prior=None):
     """
     Measured cost of a pit stop (a stop is whatever mark_pit_stops says).
     Green: (in-lap + out-lap) - 2 x the driver's median green lap of the stint that ended
@@ -422,6 +423,11 @@ def build_pit_loss(laps):
     left the car. Only stops with both laps under the SC (or both under the VSC) count.
     A median needs 2 stops and must be positive and no more than the green loss; otherwise
     it is null (too few cars to compare with, or the field was still bunching up).
+    A stop that cost more than MAX_NORMAL_STOP_S under green, or sat in the box longer than
+    MAX_STATIONARY_S (when the source has stop times), was a repair or a penalty: 'slow',
+    left out of every median.
+    prior: (seconds, 'YYYY Rn') used as the green median when no clean green stop was
+    measured, e.g. the last race at the same circuit (see circuit_pit_loss).
     """
     laps = laps.dropna(subset=['LapNumber']).copy()
     if 'PitStop' not in laps.columns:
@@ -466,7 +472,9 @@ def build_pit_loss(laps):
                     continue
                 ref_s = float(np.median(pairs)) / 2
             loss = in_lap['_s'] + out_lap['_s'] - 2 * ref_s
-            if condition == 'green' and loss > MAX_NORMAL_STOP_S:
+            stationary = in_lap.get('StopDuration')
+            if ((condition == 'green' and loss > MAX_NORMAL_STOP_S)
+                    or (stationary is not None and pd.notna(stationary) and stationary > MAX_STATIONARY_S)):
                 condition = 'slow'
             stops.append({
                 'driver':     driver,
@@ -481,6 +489,9 @@ def build_pit_loss(laps):
     stops.sort(key=lambda s: (s['lap'], s['driver']))
     losses = {c: [s['loss_s'] for s in stops if s['condition'] == c] for c in ('green', 'sc', 'vsc')}
     green = round(float(np.median(losses['green'])), 3) if losses['green'] else None
+    green_from = None
+    if green is None and prior:
+        green, green_from = prior
 
     def neutralised(values):
         if len(values) < 2:
@@ -490,6 +501,7 @@ def build_pit_loss(laps):
 
     return {
         'median_loss_s':     green,
+        'median_loss_from':  green_from,
         'median_loss_sc_s':  neutralised(losses['sc']),
         'median_loss_vsc_s': neutralised(losses['vsc']),
         'green_stops':       len(losses['green']),
@@ -497,6 +509,20 @@ def build_pit_loss(laps):
         'vsc_stops':         len(losses['vsc']),
         'stops':             stops,
     }
+
+
+def circuit_pit_loss(circuit, year, round_num, out_dir=None):
+    """(green median, 'YYYY Rn') of the latest earlier race at this circuit that measured
+    one, or None. For a race where no stop was made under clean green laps."""
+    best = None
+    for path in (out_dir or OUT_DIR).glob('*/*/event.json'):
+        ev = read_json(path) or {}
+        if not circuit or ev.get('circuit') != circuit or (ev['year'], ev['round']) >= (year, round_num):
+            continue
+        pl = read_json(path.parent / 'race' / 'pit_loss.json') or {}
+        if pl.get('green_stops') and pl.get('median_loss_s') is not None and (best is None or (ev['year'], ev['round']) > best[0]):
+            best = ((ev['year'], ev['round']), pl['median_loss_s'])
+    return (best[1], f'{best[0][0]} R{best[0][1]}') if best else None
 
 
 # ── telemetry resampling (circuit.json, quali/fastest) ────────────────────────
@@ -725,7 +751,8 @@ def build_race_like(source, year, event, out, code):
         'sc_periods': build_sc_periods(source.race_control(), total_laps),
     })
     write_json(out / 'weather.json', build_weather(weather, lap_ends))
-    write_json(out / 'pit_loss.json', build_pit_loss(laps))
+    prior = circuit_pit_loss(source.event()['circuit'], year, int(event['RoundNumber']))
+    write_json(out / 'pit_loss.json', build_pit_loss(laps, prior))
     if code == 'R':
         try:
             write_json(out / 'circuit.json', build_circuit(source, event['EventName']))
@@ -756,20 +783,84 @@ def publish(tmp, final, event_dir):
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def build_event(year, event, codes, force=False, source='auto'):
-    """Build the given session codes for one event. Returns (built codes, failed codes)."""
+# ── quarantine ────────────────────────────────────────────────────────────────
+# A race or sprint that fails validation is not published and is recorded here instead,
+# so one bad session never fails the run. After MAX_ATTEMPTS it is no longer retried until
+# its entry is deleted or the build runs with --force. The workflow commits this file and
+# keeps one GitHub issue per entry (see .github/workflows/ingest.yml).
+
+QUARANTINE_FILE = Path(__file__).resolve().parent / 'quarantine.json'
+EVENTS_FILE = QUARANTINE_FILE.with_name('quarantine-events.json')   # this run's changes, for the workflow; not committed
+MAX_ATTEMPTS = 10
+
+
+def quarantine_key(year, round_num, code):
+    return f'{year} R{round_num} {code}'
+
+
+def quarantine_failed(q, events, year, round_num, code, reason):
+    key, now = quarantine_key(year, round_num, code), now_iso()
+    entry = q.get(key)
+    if entry is None:
+        q[key] = {'year': year, 'round': round_num, 'session': code, 'reason': reason,
+                  'first_seen': now, 'last_seen': now, 'attempts': 1}
+        events.append({'event': 'opened', 'session': key, 'reason': reason})
+        return
+    if entry['reason'] != reason:
+        events.append({'event': 'changed', 'session': key, 'reason': reason, 'previous': entry['reason']})
+    entry.update(reason=reason, last_seen=now, attempts=entry['attempts'] + 1)
+
+
+def quarantine_released(q, events, year, round_num, code):
+    if q.pop(quarantine_key(year, round_num, code), None) is not None:
+        events.append({'event': 'released', 'session': quarantine_key(year, round_num, code)})
+
+
+def merge_quarantine(artifacts_dir, path=QUARANTINE_FILE, events_path=EVENTS_FILE):
+    """Publish job: fold each build job's quarantine-<year> artifact into the committed file.
+    A job owns the entries of its own year only."""
+    q, events = read_json(path) or {}, []
+    for d in sorted(Path(artifacts_dir).glob('quarantine-*')):
+        year = int(d.name.split('-')[1])
+        q = {k: v for k, v in q.items() if v['year'] != year}
+        q.update({k: v for k, v in (read_json(d / 'quarantine.json') or {}).items() if v['year'] == year})
+        events += read_json(d / 'quarantine-events.json') or []
+    write_json(path, dict(sorted(q.items())))
+    write_json(events_path, events)
+    return q, events
+
+
+def build_event(year, event, codes, force=False, source='auto', quarantine=None, events=None, outcomes=None):
+    """
+    Build the given session codes for one event. Returns (built codes, failed codes), where
+    failed means the build crashed. A race or sprint that fails validation goes into
+    `quarantine` (a dict like quarantine.json; changes are appended to `events`).
+    `outcomes` collects (session, status, reason) for the run summary; status is one of
+    built, quarantined, held, not ready, network, failed.
+    """
+    quarantine = {} if quarantine is None else quarantine
+    events = [] if events is None else events
+    outcomes = [] if outcomes is None else outcomes
     round_num = int(event['RoundNumber'])
     event_dir = OUT_DIR / str(year) / str(round_num)
     done = built_sessions(event_dir)
     built, failed = [], []
     for code in codes:
+        key = quarantine_key(year, round_num, code)
         if code in done and not force:
+            quarantine_released(quarantine, events, year, round_num, code)   # published by hand
+            continue
+        held = quarantine.get(key)
+        if held and held['attempts'] >= MAX_ATTEMPTS and not force:
+            outcomes.append((key, 'held', f'{held["attempts"]} failed attempts, not retried: {held["reason"]}'))
             continue
         kind = pick_source(source, year, round_num, code)
-        log(f'  {year} R{round_num} {code}: loading from {kind}...')
+        log(f'  {key}: loading from {kind}...')
         try:
             src = make_source(kind, source, year, event, code)
             if not src.load():
+                error = getattr(src, 'error', None)
+                outcomes.append((key, 'network', error) if error else (key, 'not ready', 'source has no complete data yet'))
                 continue
             folder = SESSIONS[code][1]
             total_laps = None
@@ -783,8 +874,10 @@ def build_event(year, event, codes, force=False, source='auto'):
                 problems = validate_session(tmp)
                 if problems:
                     shutil.rmtree(tmp, ignore_errors=True)
-                    failed.append(code)
-                    log(f'  {year} R{round_num} {code}: INVALID, not published: {"; ".join(problems)}')
+                    reason = '; '.join(problems)
+                    quarantine_failed(quarantine, events, year, round_num, code, reason)
+                    outcomes.append((key, 'quarantined', reason))
+                    log(f'  {key}: INVALID, quarantined (attempt {quarantine[key]["attempts"]}): {reason}')
                     continue
             else:
                 build_quali_like(src, tmp)
@@ -792,11 +885,29 @@ def build_event(year, event, codes, force=False, source='auto'):
             write_event(event_dir, year, event, total_laps=total_laps,
                         circuit=src.event()['circuit'], source={code: src.name})
             built.append(code)
-            log(f'  {year} R{round_num} {code}: built from {src.name}')
-        except Exception:
+            quarantine_released(quarantine, events, year, round_num, code)
+            outcomes.append((key, 'built', src.name))
+            log(f'  {key}: built from {src.name}')
+        except Exception as e:
             failed.append(code)
-            log(f'  {year} R{round_num} {code}: FAILED\n{traceback.format_exc()}')
+            outcomes.append((key, 'failed', f'{type(e).__name__}: {e}'))
+            log(f'  {key}: FAILED\n{traceback.format_exc()}')
     return built, failed
+
+
+def run_summary(outcomes, quarantine):
+    """Markdown for $GITHUB_STEP_SUMMARY."""
+    count = {s: sum(1 for _, st, _ in outcomes if st == s)
+             for s in ('built', 'quarantined', 'held', 'not ready', 'network', 'failed')}
+    lines = ['### Ingest', '', ', '.join(f'{n} {s}' for s, n in count.items()), '']
+    if outcomes:
+        lines += ['| Session | Result | Detail |', '|---|---|---|']
+        lines += [f'| {k} | {st} | {str(why).replace("|", "/")} |' for k, st, why in outcomes]
+    if quarantine:
+        lines += ['', '**In quarantine** (pipeline/quarantine.json)', '',
+                  '| Session | Attempts | First seen | Reason |', '|---|---|---|---|']
+        lines += [f'| {k} | {v["attempts"]} | {v["first_seen"]} | {v["reason"]} |' for k, v in sorted(quarantine.items())]
+    return '\n'.join(lines) + '\n'
 
 
 # ── git change summary (used by the GitHub workflow) ──────────────────────────
@@ -826,7 +937,8 @@ def describe_changes(name_status_lines):
         for (y, r), codes in sorted(events.items())
     ]
     if not labels:
-        message = 'data: refresh manifest'
+        quarantine = any(line.replace('\\', '/').endswith('pipeline/quarantine.json') for line in name_status_lines)
+        message = 'data: update quarantine' if quarantine else 'data: refresh manifest'
     elif len(labels) <= 3:
         message = 'data: ' + '; '.join(labels)
     else:
@@ -848,6 +960,8 @@ def main(argv=None):
     p.add_argument('--source', choices=['auto', 'fastf1', 'openf1'], default='auto',
                    help='auto = FastF1 for sessions already in the local FastF1 cache, OpenF1 for the rest.')
     p.add_argument('--manifest-only', action='store_true', help='Only rebuild manifest.json from disk.')
+    p.add_argument('--merge-quarantine', metavar='DIR',
+                   help='Merge the quarantine-<year> artifacts in DIR into pipeline/quarantine.json.')
     p.add_argument('--describe-changes', action='store_true',
                    help='Read `git diff --cached --name-status` on stdin, print the commit message.')
     args = p.parse_args(argv)
@@ -858,6 +972,11 @@ def main(argv=None):
         if os.getenv('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
                 f.write(f'message={message}\nnew_races={" ".join(new_races)}\n')
+        return 0
+
+    if args.merge_quarantine:
+        q, events = merge_quarantine(args.merge_quarantine)
+        log(f'quarantine: {len(q)} session(s), {len(events)} change(s) this run')
         return 0
 
     if args.manifest_only:
@@ -876,7 +995,7 @@ def main(argv=None):
     from sources.fastf1_source import enable_cache
     enable_cache()
 
-    total_built, total_failed = 0, 0
+    quarantine, events, outcomes = read_json(QUARANTINE_FILE) or {}, [], []
     for year in years:
         log(f'== {year} ==')
         schedule = fastf1.get_event_schedule(year, include_testing=False)
@@ -889,13 +1008,23 @@ def main(argv=None):
                 if args.round_num:
                     log(f'  {year} R{round_num}: no completed sessions yet')
                 continue
-            built, failed = build_event(year, event, codes, force=args.force, source=args.source)
-            total_built += len(built)
-            total_failed += len(failed)
+            build_event(year, event, codes, force=args.force, source=args.source,
+                        quarantine=quarantine, events=events, outcomes=outcomes)
 
+    write_json(QUARANTINE_FILE, dict(sorted(quarantine.items())))
+    write_json(EVENTS_FILE, events)
     manifest = rebuild_manifest()
-    log(f'done: {total_built} session(s) built, {total_failed} failed, manifest has {len(manifest["events"])} events')
-    return 1 if total_failed else 0
+    status = [st for _, st, _ in outcomes]
+    log(f'done: {status.count("built")} built, {status.count("quarantined")} quarantined, '
+        f'{status.count("held")} held, {status.count("not ready")} not ready, {status.count("network")} '
+        f'network errors, {status.count("failed")} crashed; manifest has {len(manifest["events"])} events')
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+            f.write(run_summary(outcomes, quarantine))
+    # Real errors only: a crash, or every session we tried could not be downloaded.
+    # A quarantined session is not one: it is recorded and the rest is published.
+    network_down = status and all(st == 'network' for st in status)
+    return 1 if 'failed' in status or network_down else 0
 
 
 if __name__ == '__main__':

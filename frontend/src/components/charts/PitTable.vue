@@ -9,7 +9,7 @@
       <dl class="pit-heads">
         <div>
           <dt>MEDIAN PIT LOSS</dt>
-          <dd v-if="pitLoss?.median_loss_s != null">{{ pitLoss.median_loss_s.toFixed(1) }} s <small>{{ pitLoss.green_stops }} green-flag stops</small></dd>
+          <dd v-if="pitLoss?.median_loss_s != null">{{ pitLoss.median_loss_s.toFixed(1) }} s <small>{{ pitLoss.median_loss_from ? `from ${pitLoss.median_loss_from}, no clean green stop here` : `${pitLoss.green_stops} green-flag stops` }}</small></dd>
           <dd v-else class="none">Not measured <small>{{ noMedianWhy }}</small></dd>
         </div>
         <div>
