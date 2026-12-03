@@ -10,6 +10,7 @@ import { tracks } from '@/config/soundtrack'
 const OPENED_KEY  = 'pitlane-sound-opened'   // localStorage: user has opened the player before
 const OFF_KEY     = 'pitlane-sound-off'      // sessionStorage: track list that failed this session
 const SHOW_KEY    = 'pitlane-sound-show'     // localStorage: user wants the player window on screen
+const INDEX_KEY   = 'pitlane-sound-index'    // sessionStorage: the song playing, so reopening resumes it
 const LOAD_TIMEOUT_MS = 8000
 const START_VOLUME    = 35
 const SKIP_ERRORS     = [2, 5, 100, 101, 150]   // bad id, HTML5 error, removed, embedding disabled
@@ -31,8 +32,9 @@ export const sound = reactive({
   minimised: false,
   status: 'idle',   // idle | loading | buffering | playing | paused
   muted: false,
-  index: 0,
-  hasNext: tracks.length > 1,
+  index: Math.min(Math.max(parseInt(read('sessionStorage', INDEX_KEY), 10) || 0, 0), Math.max(tracks.length - 1, 0)),
+  count: tracks.length,
+  message: '',      // one line shown when the player gives up
 })
 
 export const currentTrack = () => tracks[sound.index]
@@ -93,18 +95,22 @@ function onError({ data }) {
   else next()
 }
 
-// Next playable entry, wrapping round. With one track this replays it.
-export function next() {
-  if (!player) return
-  for (let step = 1; step <= tracks.length; step++) {
-    const i = (sound.index + step) % tracks.length
+// Next (or previous) playable entry, wrapping round. With one track this replays it.
+function step(dir) {
+  if (!player?.loadVideoById) return
+  const n = tracks.length
+  for (let k = 1; k <= n; k++) {
+    const i = (((sound.index + dir * k) % n) + n) % n
     if (!failed.has(i)) {
       sound.index = i
+      write('sessionStorage', INDEX_KEY, String(i))
       player.loadVideoById({ videoId: tracks[i].videoId, startSeconds: tracks[i].start || 0 })
       return
     }
   }
 }
+export const next = () => step(1)
+export const previous = () => step(-1)
 
 function giveUp(reason) {
   clearTimeout(loadTimer)
@@ -115,6 +121,10 @@ function giveUp(reason) {
   sound.status = 'idle'
   sound.available = false
   write('sessionStorage', OFF_KEY, ids)
+  sound.message = reason === 'no track could be embedded'
+    ? 'Soundtrack off: none of the songs can be played here.'
+    : 'Soundtrack off: YouTube could not be reached.'
+  setTimeout(() => { sound.message = '' }, 6000)
 }
 
 // Navbar button: the first click opens the dock and starts playback, later ones toggle.

@@ -18,17 +18,20 @@
     <div class="dock-panel">
       <div v-if="!sound.minimised" class="dock-info">
         <div class="dock-label" :class="{ pulsing: waiting }">{{ statusLabel }}</div>
-        <div class="dock-title">{{ track.title }}</div>
+        <div class="dock-title">{{ track.title }}<span v-if="sound.count > 1" class="dock-pos">{{ sound.index + 1 }} / {{ sound.count }}</span></div>
         <div class="dock-artist">{{ track.artist }}</div>
       </div>
 
       <div class="dock-controls">
         <template v-if="!sound.minimised">
+          <button v-if="sound.count > 1" class="dock-btn" type="button" aria-label="Previous track" title="Previous track" @click="previous">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2.5v11L6 8zM3 3h2v10H3z" /></svg>
+          </button>
           <button class="dock-btn" type="button" :aria-label="playing ? 'Pause' : 'Play'" :title="playing ? 'Pause' : 'Play'" @click="toggle">
             <svg v-if="playing" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
             <svg v-else viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>
           </button>
-          <button v-if="sound.hasNext" class="dock-btn" type="button" aria-label="Next track" title="Next track" @click="next">
+          <button v-if="sound.count > 1" class="dock-btn" type="button" aria-label="Next track" title="Next track" @click="next">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5v11l7-5.5zM11 3h2v10h-2z" /></svg>
           </button>
           <button class="dock-btn" type="button" :aria-pressed="sound.muted" :aria-label="sound.muted ? 'Unmute' : 'Mute'" :title="sound.muted ? 'Unmute' : 'Mute'" @click="toggleMute">
@@ -51,11 +54,12 @@
       </div>
     </div>
   </aside>
+  <p v-if="sound.message" class="dock-msg" role="status">{{ sound.message }}</p>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { sound, currentTrack, setHost, toggle, next, toggleMute, close } from '@/services/soundtrack'
+import { sound, currentTrack, setHost, toggle, next, previous, toggleMute, close } from '@/services/soundtrack'
 
 const video = ref(null)
 const dock  = ref(null)
@@ -141,6 +145,29 @@ const statusLabel = computed(() => ({
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
+.dock-pos {
+  margin-left: 0.5em;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.dock-msg {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
 .dock-artist {
   margin-top: 6px;
   font-size: 0.72rem;
@@ -185,7 +212,30 @@ const statusLabel = computed(() => ({
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .dock-artist { margin-top: 4px; }
+  .dock-pos {
+  margin-left: 0.5em;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.dock-msg {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.dock-artist { margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
