@@ -1,8 +1,8 @@
 <template>
   <!-- Decorative: hidden from assistive tech, focus is never moved here. -->
-  <div v-if="visible" class="intro" :class="'is-' + phase" aria-hidden="true">
+  <div v-if="visible" class="intro" :class="['is-' + phase, 'v-' + introVersion]" :style="timing" aria-hidden="true">
 
-    <svg class="gantry" viewBox="0 0 232 56">
+    <svg v-if="introVersion === 'full'" class="gantry" viewBox="0 0 232 56">
       <rect class="g-frame" x="0.5" y="0.5" width="231" height="55" />
       <g v-for="i in 5" :key="i">
         <circle class="g-lamp" :cx="i * 40 - 4" cy="28" r="14" />
@@ -13,7 +13,8 @@
     <div class="stage">
       <template v-if="outline">
         <svg class="outline" viewBox="0 0 400 240">
-          <path :d="outline" pathLength="1" />
+          <path class="o-draw" :d="outline" pathLength="1" />
+          <path class="o-pulse" :d="outline" pathLength="1" />
         </svg>
         <div class="intro-name">{{ raceName }}</div>
       </template>
@@ -26,22 +27,30 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { introPlays, introFinished } from '@/services/intro'
+import { introVersion, introPlays, introFinished } from '@/services/intro'
 import { getSchedule } from '@/services/schedule'
 import { getManifest, getCircuit } from '@/services/data'
 import { trackPath } from '@/lib/trackProjection'
 
-// Timeline in ms. Lights come on one by one, go out together, the outline draws, the
-// overlay fades. Keep in step with the CSS below.
-const LIGHTS_OUT = 1500
-const FADE_AT    = 2400
-const END        = 2600
-const FETCH_BUDGET = 600   // per request; anything slower and we show the wordmark instead
+// Timelines in ms. Full: five lights come on one by one and go out together, the
+// outline draws (the race name fades in meanwhile), the finished track holds with one
+// pulse along the stroke, the overlay fades: about 4.3 s. Short: the same without the
+// lights, drawn and held faster: under 2 s. The CSS below reads draw and hold from
+// --draw and --hold, and fades over --dur-slow (full) or --dur-base (short).
+const TIMELINES = {
+  full:  { lightsOut: 1500, draw: 1800, hold: 700, fade: 320 },   // fade: var(--dur-slow)
+  short: { lightsOut: 0,    draw: 1200, hold: 400, fade: 200 },   // fade: var(--dur-base)
+}
+const FETCH_BUDGET = 600    // per request; anything slower and the full intro shows the wordmark
+const CACHE = 'pitlane-intro-outline'   // localStorage: last outline drawn, for the short intro
 
 const W = 400, H = 240, PAD = 16   // outline viewBox
 
+const t = TIMELINES[introVersion] || TIMELINES.full
+const timing = { '--draw': t.draw + 'ms', '--hold': t.hold + 'ms' }
+
 const visible  = ref(introPlays)
-const phase    = ref('lights')   // lights -> go -> out
+const phase    = ref(introVersion === 'short' ? 'go' : 'lights')   // lights -> go -> out
 const outline  = ref('')
 const raceName = ref('')
 
@@ -54,17 +63,26 @@ const within = (promise, ms) => Promise.race([
 ])
 
 // Most recent event at the next race's venue. Two rounds of requests at 600 ms each
-// finish before lights out, so the intro never waits on them.
+// finish before lights out, so the full intro never waits on them. The result is kept
+// for the short intro, which has no lights to load behind and draws the cached one.
 async function loadOutline() {
   const [races, manifest] = await Promise.all([
     within(getSchedule(new Date().getFullYear()), FETCH_BUDGET),
     within(getManifest(), FETCH_BUDGET),
   ])
   const next  = races.find(r => r.is_next)
-  const event = next && manifest.events.find(e => e.location === next.location)
+  // by name too: the schedule and the race data can spell a venue differently (Yas Marina / Yas Island)
+  const event = next && manifest.events.find(e => e.location === next.location || e.name === next.name)
   if (!event) return
   const circuit = await within(getCircuit(event.year, event.round), FETCH_BUDGET)
-  if (circuit?.points?.length > 1) loaded = { d: trackPath(circuit, W, H, PAD), name: next.name }
+  if (circuit?.points?.length > 1) {
+    loaded = { d: trackPath(circuit, W, H, PAD), name: next.name }
+    try { localStorage.setItem(CACHE, JSON.stringify(loaded)) } catch (e) { /* storage full or blocked */ }
+  }
+}
+
+function cachedOutline() {
+  try { return JSON.parse(localStorage.getItem(CACHE)) } catch (e) { return null }
 }
 
 function lightsOut() {
@@ -80,11 +98,12 @@ function fadeOut() {
   introFinished(false)   // hero entrance starts as the overlay lifts
 }
 
+const SKIP_ON = ['keydown', 'pointerdown', 'wheel', 'touchmove', 'scroll']
+
 function end(skipped) {
   if (!visible.value) return
   timers.forEach(clearTimeout)
-  window.removeEventListener('keydown', skip)
-  window.removeEventListener('pointerdown', skip)
+  SKIP_ON.forEach(type => window.removeEventListener(type, skip))
   visible.value = false
   if (skipped) introFinished(true)
 }
@@ -95,14 +114,19 @@ function skip() {
 
 onMounted(() => {
   if (!visible.value) return
-  loadOutline().catch(() => {})   // no outline: the wordmark shows
-  timers = [
-    setTimeout(lightsOut, LIGHTS_OUT),
-    setTimeout(fadeOut, FADE_AT),
-    setTimeout(() => end(false), END),
-  ]
-  window.addEventListener('keydown', skip)
-  window.addEventListener('pointerdown', skip)
+  loadOutline().catch(() => {})   // no outline: the wordmark shows (short: refreshes the cache)
+  if (introVersion === 'short') {
+    loaded = cachedOutline()
+    lightsOut()
+  } else {
+    timers.push(setTimeout(lightsOut, t.lightsOut))
+  }
+  const fadeAt = t.lightsOut + t.draw + t.hold
+  timers.push(
+    setTimeout(fadeOut, fadeAt),
+    setTimeout(() => end(false), fadeAt + t.fade),
+  )
+  SKIP_ON.forEach(type => window.addEventListener(type, skip, { passive: true }))
 })
 
 onBeforeUnmount(() => end(false))
@@ -116,8 +140,9 @@ onBeforeUnmount(() => end(false))
   background: var(--bg-primary);
   display: grid;
   place-items: center;
-  transition: opacity 200ms var(--ease);
+  transition: opacity var(--dur-slow) var(--ease);
 }
+.intro.v-short { transition-duration: var(--dur-base); }
 .intro.is-out { opacity: 0; pointer-events: none; }
 
 .gantry, .stage { grid-area: 1 / 1; }
@@ -160,11 +185,25 @@ onBeforeUnmount(() => end(false))
   stroke-width: 2;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
 }
-.is-go .outline path, .is-out .outline path { animation: draw 900ms var(--ease) forwards; }
+.o-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.is-go .o-draw, .is-out .o-draw { animation: draw var(--draw) var(--ease) forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* The held frame: one brighter stretch of accent runs once round the finished track */
+.o-pulse {
+  stroke: var(--accent-hover);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.12 0.88;
+  opacity: 0;
+}
+.is-go .o-pulse { animation: pulse var(--hold) var(--ease) var(--draw) both; }
+@keyframes pulse {
+  from { stroke-dashoffset: 0.12; opacity: 0; }
+  30%  { opacity: 0.9; }
+  to   { stroke-dashoffset: -0.88; opacity: 0; }
+}
 
 .intro-name {
   font-family: 'Bebas Neue', sans-serif;
@@ -174,7 +213,8 @@ onBeforeUnmount(() => end(false))
   text-align: center;
   opacity: 0;
 }
-.is-go .intro-name, .is-out .intro-name { animation: name-in 320ms var(--ease) 200ms forwards; }
+/* fades in while the outline draws */
+.is-go .intro-name, .is-out .intro-name { animation: name-in calc(var(--draw) / 3) var(--ease) calc(var(--draw) / 6) forwards; }
 @keyframes name-in { to { opacity: 1; } }
 
 .wordmark { font-size: clamp(2.8rem, 9vw, 5rem); letter-spacing: 4px; }
@@ -184,15 +224,18 @@ onBeforeUnmount(() => end(false))
   position: absolute;
   right: 1.5rem;
   bottom: 1.5rem;
+  min-width: 88px;
+  min-height: 44px;   /* a real tap target */
+  padding: 0 1.25rem;
   background: none;
-  border: none;
-  padding: 0.5rem;
+  border: 1px solid var(--border-secondary);
   font-family: 'DM Mono', monospace;
   font-size: 11px;
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--text-secondary);
   cursor: pointer;
+  transition: border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
 }
-.intro-skip:hover { color: var(--text-primary); }
+.intro-skip:hover { border-color: var(--accent); color: var(--text-primary); }
 </style>
