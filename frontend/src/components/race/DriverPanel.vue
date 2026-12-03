@@ -25,7 +25,7 @@
             <div><dt>Interval</dt><dd>{{ v.car.position === 1 || v.car.retired ? '—' : fmtGap(v.car.interval) }}</dd></div>
             <div>
               <dt>Tyre</dt>
-              <dd :title="v.car.compound || 'Unknown compound'"><span class="tyre-key" :class="tyreClass(v.car.compound)"></span> <template v-if="views.length === 1">{{ tyreName(v.car.compound) }} · </template>{{ v.car.tyreAge || '—' }} L</dd>
+              <dd class="dp-tyre" :title="v.car.compound || 'Unknown compound'"><span><span class="tyre-key" :class="tyreClass(v.car.compound)"></span><template v-if="views.length === 1">{{ tyreName(v.car.compound) }}</template></span><span>{{ tyreAge(v.car.tyreAge) }}</span></dd>
             </div>
             <div><dt>Status</dt><dd>{{ v.car.retired ? 'Retired' : v.car.finished ? 'Finished' : v.car.inPit ? 'In pit' : 'Lap ' + v.car.lap }}</dd></div>
             <div><dt>Last lap</dt><dd>{{ fmtLapTime(v.last) }}</dd></div>
@@ -118,6 +118,7 @@ function gapText(car) {
   if (car.position === 1) return 'Leader'
   return car.lapsDown >= 1 ? `+${car.lapsDown} lap${car.lapsDown > 1 ? 's' : ''}` : fmtGap(car.gap)
 }
+const tyreAge = n => (n ? `${n} ${n === 1 ? 'lap' : 'laps'}` : '—')
 const stintLabel = v => 'Stints: ' + v.stints.map(s => `${tyreName(s.compound)} laps ${s.startLap} to ${s.shownEnd}`).join(', ')
 
 const deltaText = computed(() => {
@@ -173,6 +174,10 @@ const spark = computed(() => {
 .compare .dp-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
 .dp-stats dt { font-size: 0.52rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-secondary); }
 .dp-stats dd { font-size: 0.76rem; color: var(--text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Compound and age: one line when they fit, the age drops below when the cell is narrow */
+.dp-stats dd.dp-tyre { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4em; white-space: normal; }
+.dp-tyre > span { white-space: nowrap; }
+.dp-tyre .tyre-key { margin-right: 0.35em; }
 
 .dp-label { display: flex; align-items: center; justify-content: space-between; margin: 0.2rem 0 0.3rem; }
 .dp-stints { position: relative; height: 10px; background: var(--bg-secondary); border: 1px solid var(--border-primary); }
