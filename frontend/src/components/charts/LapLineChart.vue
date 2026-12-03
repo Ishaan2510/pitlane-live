@@ -1,7 +1,7 @@
 <template>
   <!-- One line per driver against the lap number. Used by the position chart and the
        gap chart: they differ only in their y values and how those are labelled. -->
-  <ChartFrame :title="title" :caption="caption" :note="note" :chart="chart" :empty="lines.length ? '' : 'No drivers selected.'">
+  <ChartFrame :title="title" :caption="caption" :help="help" :chart="chart" :empty="lines.length ? '' : 'No drivers selected.'">
     <template v-if="$slots.controls" #controls><slot name="controls" /></template>
 
     <svg
@@ -63,7 +63,7 @@ import ChartFrame from './ChartFrame.vue'
 const props = defineProps({
   title:     { type: String, required: true },
   caption:   { type: String, required: true },
-  note:      { type: String, required: true },
+  help:      { type: Object, required: true },   // an entry of content/chartHelp.js
   ariaLabel: { type: String, required: true },
   drivers:   { type: Array, required: true },      // driverList() entries to draw
   series:    { type: Object, required: true },     // driver -> values by lap (index 0 = start); null = gap in the line

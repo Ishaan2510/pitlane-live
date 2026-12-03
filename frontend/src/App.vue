@@ -45,10 +45,9 @@ main { padding-top: 56px; }
   color: var(--text-secondary);
 }
 .site-footer a { color: inherit; text-decoration: underline; }
-/* On phones the dock spans the bottom edge: keep the footer readable above it. */
-@media (max-width: 480px) {
-  .dock-open .site-footer { padding-bottom: 260px; }
-}
+/* While the dock is on screen the page ends above it, so it never covers the last row.
+   SoundDock measures itself into --dock-space. */
+.app.dock-open { padding-bottom: var(--dock-space, 0px); }
 .fade-enter-active, .fade-leave-active { transition: opacity var(--dur-base) var(--ease); }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

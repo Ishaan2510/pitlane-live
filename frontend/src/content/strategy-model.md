@@ -122,3 +122,57 @@ a Virtual Safety Car saves.
 - **Low** confidence results are shown muted, with the reason. Treat them as a sketch.
 - The same link always gives the same numbers: the random draws are seeded and the seed is
   in the link.
+
+## How the charts are made
+
+The help panels on the Debrief and Strategy charts say what each chart shows. This is how
+each one is computed, for anyone who wants the detail.
+
+**Strategy overview.** Stints come from the stint column of laps.json; the colour is the
+compound fitted. Tyre age at a stop is the tyre_life of the last lap of the stint, so it
+counts laps a used set had already done. Shaded columns are Safety Car, VSC and red-flag
+laps.
+
+**Position chart.** Positions are the position column of laps.json; the starting point is
+grid_position from results.json (a pit-lane start has none). A line ends where the car
+retired. Shaded columns are Safety Car, VSC and red-flag laps.
+
+**Gap chart.** Each driver's race time at the end of a lap minus the reference's time at the
+end of the same lap, from raceClock (lap times placed by the gaps in replay.json). The axis
+stops one typical lap behind, so cars that have been lapped, and everyone during a red flag,
+run off the bottom edge instead of squashing the rest.
+
+**Race pace.** Clean laps only: green flag for the whole lap, is_accurate, not an in-lap or
+out-lap, not lap 1. The box runs from the first to the third quartile with the median
+marked; the whiskers reach the furthest laps within 1.5 times the box width. Drivers are
+sorted by median, and the number on the right is the gap to the fastest median with the
+count of laps used.
+
+**Pit stops.** Time lost is in-lap plus out-lap minus two normal laps, from pit_loss.json;
+it is only measured for stops with clean laps either side. Against median compares a
+green-flag stop with the green-flag median, and a stop with both laps under the Safety Car
+(or both under the VSC) with that median, which is measured against the cars that stayed
+out. Positions are the lap before the stop and the lap after it. Tyre changes made during a
+red flag are not counted as stops.
+
+**Tyre degradation.** From tyre_model.json: one least-squares fit across the field, lap
+time = driver pace + fuel × lap + compound offset + deg × tyre age. Only clean laps are used
+(green all lap, accurate, not deleted, no in or out laps, not lap 1, not the first lap after
+a restart, within 107% of the driver's median). Each point is a lap with the driver's pace
+and the fuel effect taken out, so what is left is the tyre. Zero is a new set of the
+most-used compound. Confidence follows the laps and drivers behind each compound and how
+tightly the deg rate is known.
+
+**Gap to the real race (Strategy tab).** Cumulative time of the alternative minus
+cumulative time of the real race at the end of each lap. The line is the model's own value;
+the band runs from the 10th to the 90th percentile of the Monte Carlo runs at that lap.
+Laps under Safety Car, VSC or red flag keep their real times.
+
+**Position by lap (Strategy tab).** The alternative's position at each lap is the real
+position plus the places gained or lost when the new cumulative time is compared with every
+other car's real time at the end of the same lap. Nobody else reacts: there is no
+overtaking model.
+
+**Lap times (Strategy tab).** Each alternative lap is the real lap minus the model's time
+for the tyres really on the car plus the model's time for the tyres on your call. Where the
+two lines sit on top of each other the tyres are the same as in the real race.

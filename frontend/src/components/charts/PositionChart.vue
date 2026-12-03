@@ -2,7 +2,7 @@
   <LapLineChart
     title="Position chart"
     caption="Race position at the end of every lap, from the grid on the left to the flag on the right. Teammates share a colour: the lower finisher is dashed."
-    note="Positions are the position column of laps.json; the starting point is grid_position from results.json (a pit-lane start has none). A line ends where the car retired. Shaded columns are Safety Car, VSC and red-flag laps."
+    :help="HELP.position"
     aria-label="Race position by lap for every driver"
     :drivers="drivers"
     :series="series"
@@ -14,6 +14,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed } from 'vue'
 import LapLineChart from './LapLineChart.vue'
 

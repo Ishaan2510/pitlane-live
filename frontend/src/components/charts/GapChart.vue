@@ -2,7 +2,7 @@
   <LapLineChart
     title="Gap chart"
     :caption="caption"
-    note="Each driver's race time at the end of a lap minus the reference's time at the end of the same lap, from raceClock (lap times placed by the gaps in replay.json). The axis stops one typical lap behind, so cars that have been lapped, and everyone during a red flag, run off the bottom edge instead of squashing the rest."
+    :help="HELP.gap"
     :aria-label="`Gap to ${reference || 'the leader'} by lap`"
     :drivers="drivers"
     :series="series"
@@ -25,6 +25,7 @@
 </template>
 
 <script setup>
+import { HELP } from '@/content/chartHelp'
 import { computed } from 'vue'
 import { ticks as niceTicks } from 'd3-array'
 import { gapSeries } from '@/lib/debrief'

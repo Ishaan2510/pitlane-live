@@ -44,7 +44,7 @@
 
         <!-- Right: quick nav -->
         <div class="hero-actions">
-          <router-link to="/live" class="hero-btn primary">Watch Live</router-link>
+          <router-link to="/live" class="hero-btn primary">Race Weekend</router-link>
           <router-link
             v-if="predictCta.show"
             :to="predictCta.to"
@@ -723,8 +723,11 @@ export default {
   .cd-digit  { width: 36px; height: 50px; font-size: 2.1rem; }
   .cd-sep    { font-size: 1.8rem; padding-bottom: 16px; }
   .cd-unit   { margin: 0 3px; }
-  .hero-actions { flex-direction: row; flex-wrap: wrap; gap: 0.4rem; }
-  .hero-btn  { flex: 1; min-width: 100px; padding: 0.55rem 0.5rem; font-size: 0.7rem; }
+  /* 2 x 2 grid: every label gets half the row, so none is clipped by its border.
+     An odd last button (no prediction button) takes the full row. */
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+  .hero-btn  { min-width: 0; padding: 0.55rem 0.5rem; font-size: 0.7rem; }
+  .hero-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .ticker    { padding: 0.6rem 1.5rem; gap: 0.75rem; }
   .ticker-items { gap: 1.5rem; }
   .calendar  { padding: 1.5rem 1rem 4rem; }
