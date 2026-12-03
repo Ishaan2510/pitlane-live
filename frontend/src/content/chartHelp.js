@@ -86,4 +86,24 @@ export const HELP = {
       'A muted verdict usually involves a Safety Car, which bunches the field, or a tyre the race barely used.',
     ],
   },
+  // Standings and The Grid. `source: null` drops the link to the strategy model page,
+  // which does not cover them; their counting rules are written out here instead.
+  points: {
+    shows: 'Championship points after every round for the top six drivers.',
+    read: 'Rounds run left to right, points up the side. Teammates share a colour: the lower-placed one is dashed. Sprint points are added in the round they were scored, so a sprint weekend can be a big step.',
+    look: [
+      'A line that goes flat is a run without points: a retirement or a bad weekend.',
+      'Where two lines cross, the order in the championship changed.',
+    ],
+    source: null,
+  },
+  matchup: {
+    shows: 'How two teammates compare in the same car, counted only over the rounds where both raced for this team.',
+    read: 'Each bar splits between the two drivers. Points: race and sprint points in those rounds. Qualifying: who was faster, counted only when both set a time, in the last part of qualifying (Q1, Q2 or Q3) both reached. Race: who finished ahead, counted only when both cars were classified as finishers. The gap is the average difference in that qualifying comparison.',
+    look: [
+      'Lots more points with a close qualifying score usually means luck or reliability, not speed.',
+      'One wet or red-flagged session can move the average gap a long way.',
+    ],
+    source: null,
+  },
 }

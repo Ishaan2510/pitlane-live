@@ -84,3 +84,47 @@ const COVERAGE = [['R', 'RACE'], ['Q', 'QUALI'], ['S', 'SPRINT']]
 export function coverageTags(event) {
   return COVERAGE.filter(([code]) => event.sessions.includes(code)).map(([, label]) => label)
 }
+
+// ── Season and career data (pipeline/season.py, pipeline/career.py) ──────────
+// They change after every race. The last good copy is kept in localStorage, so a failed
+// request still shows numbers, flagged `cached`, instead of an empty page.
+const LOCAL_PREFIX = 'pitlane:data:'
+
+function withLocalCopy(path) {
+  return getJson(path).then(data => {
+    try { localStorage.setItem(LOCAL_PREFIX + path, JSON.stringify(data)) } catch { /* storage full or blocked */ }
+    return { data, cached: false }
+  }, err => {
+    let copy = null
+    try { copy = JSON.parse(localStorage.getItem(LOCAL_PREFIX + path)) } catch { /* unreadable copy */ }
+    if (copy) return { data: copy, cached: true }
+    throw err
+  })
+}
+
+// { data: season.json, cached } for one year
+export function getSeason(year) {
+  return withLocalCopy(`${year}/season.json`)
+}
+
+// { data: career.json, cached }
+export function getCareer() {
+  return withLocalCopy('career.json')
+}
+
+// Seasons with race data, newest first (from the manifest; the three we publish if it fails)
+export function getSeasonYears() {
+  return getManifest()
+    .then(m => [...new Set(m.events.map(e => e.year))].sort((a, b) => b - a))
+    .catch(() => [2026, 2025, 2024])
+}
+
+// The drivers who raced in the latest round of a season: the current line-up
+export function currentLineup(season) {
+  return season.drivers.filter(d => d.form.at(-1)?.round === season.through_round)
+}
+
+// "red-bull-racing": team names in URLs (?team=)
+export function teamSlug(team) {
+  return String(team).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}

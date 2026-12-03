@@ -58,3 +58,6 @@ brag-output/*.mp4
 
 # Pipeline: per-run quarantine changes, read by the ingest workflow
 pipeline/quarantine-events.json
+
+# Pipeline Jolpica response cache (see pipeline/career.py)
+.jolpica-cache/

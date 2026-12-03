@@ -65,7 +65,7 @@ const routes = [
     meta: { title: 'How the Strategy tab works' }
   },
   {
-    path: '/standings',
+    path: '/standings/:tab(drivers|constructors|fan-league)?',
     name: 'Standings',
     component: () => import('@/views/Standings.vue'),
     meta: { title: 'Standings' }

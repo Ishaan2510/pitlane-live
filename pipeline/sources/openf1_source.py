@@ -410,8 +410,9 @@ def lap_frame(timed_laps, drivers, stints, in_laps, positions, track_status, del
     out_lap = df['is_pit_out_lap'].fillna(False).astype(bool)
     key = list(zip(df['driver_number'], df['lap_number']))
     marker = pd.Timedelta(0)
-    out['PitOutTime'] = [marker if is_out else pd.NaT for is_out in out_lap]
-    out['PitInTime'] = [marker if k in in_laps else pd.NaT for k in key]
+    # to_timedelta: a session with no stops is all NaT, which pandas would otherwise read as datetime
+    out['PitOutTime'] = pd.to_timedelta([marker if is_out else pd.NaT for is_out in out_lap])
+    out['PitInTime'] = pd.to_timedelta([marker if k in in_laps else pd.NaT for k in key])
     out['StopDuration'] = [(stationary or {}).get(k, np.nan) for k in key]
 
     # Tyres
