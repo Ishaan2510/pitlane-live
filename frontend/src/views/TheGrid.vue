@@ -117,6 +117,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { currentLineup, getCareer, getSeason, getSeasonYears, teamSlug } from '@/services/data'
 import { DRIVER_BIOS, teamName } from '@/data/drivers'
+import { getNews } from '@/services/news'
 import StatePanel from '@/components/StatePanel.vue'
 import GridDriverCard from '@/components/grid/GridDriverCard.vue'
 import TeamMatchup from '@/components/grid/TeamMatchup.vue'
@@ -177,6 +178,15 @@ function openFromQuery() {
   nextTick(() => setTimeout(() => document.getElementById(`driver-${code}`)?.scrollIntoView({ block: 'center' }), 250))
 }
 watch(() => route.query.driver, openFromQuery)
+
+// Headlines for the expanded card: fetched on the first expand; the card simply has none if this fails
+const news = ref([])
+let newsAsked = false
+watch(expanded, code => {
+  if (!code || newsAsked) return
+  newsAsked = true
+  getNews().then(n => { news.value = n.items }).catch(() => { newsAsked = false })
+})
 
 function toggle(code) {
   expanded.value = expanded.value === code ? null : code
@@ -245,6 +255,8 @@ function cardProps(d) {
     bio: DRIVER_BIOS[d.code] || null,
     teammate: teammateOf(d),
     expanded: expanded.value === d.code,
+    // news is tagged from the current season's drivers
+    headlines: year.value === years.value[0] ? news.value.filter(n => n.drivers.includes(d.code)).slice(0, 3) : [],
   }
 }
 

@@ -89,6 +89,12 @@ const routes = [
     meta: { title: 'The Grid' }
   },
   {
+    path: '/news',
+    name: 'News',
+    component: () => import('@/views/News.vue'),
+    meta: { title: 'News' }
+  },
+  {
     path: '/predict/:year/:round',
     name: 'PredictRace',
     component: () => import('@/views/PredictRace.vue'),

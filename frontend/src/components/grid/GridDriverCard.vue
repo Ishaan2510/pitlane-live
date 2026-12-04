@@ -57,6 +57,14 @@
         </div>
       </div>
 
+      <div v-if="headlines.length" class="headlines">
+        <div class="detail-head"><span>LATEST HEADLINES</span></div>
+        <a v-for="h in headlines" :key="h.id" :href="h.url" target="_blank" rel="noopener noreferrer" class="headline">
+          <span class="headline-meta">{{ h.publisher }} · {{ relativeTime(h.published_at) }}</span>
+          <span class="headline-title">{{ h.title }}</span>
+        </a>
+      </div>
+
       <router-link v-if="lastRace" :to="`/race/${year}/${lastRace}/strategy?d=${driver.code}`" class="lab-link">
         Open in Strategy Lab →
       </router-link>
@@ -72,6 +80,7 @@
 import { computed } from 'vue'
 import FormSquares from './FormSquares.vue'
 import { teamName } from '@/data/drivers'
+import { relativeTime } from '@/lib/news'
 
 const props = defineProps({
   driver:   { type: Object, required: true },   // season.json drivers[] entry
@@ -81,6 +90,7 @@ const props = defineProps({
   bio:      { type: Object, default: null },    // DRIVER_BIOS[code]
   teammate: { type: Object, default: null },    // the season.json entry to compare points with
   expanded: { type: Boolean, default: false },
+  headlines: { type: Array, default: () => [] },  // up to 3 /api/news items naming the driver
 })
 defineEmits(['toggle'])
 
@@ -234,6 +244,26 @@ const chart = computed(() => {
 .mini-legend .muted { font-size: 0.62rem; margin-left: auto; }
 .key { display: inline-block; width: 14px; height: 2px; margin-right: 0.35rem; vertical-align: middle; }
 .key.dashed { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 6px); }
+
+.headlines { margin-top: 1rem; }
+.headline {
+  display: block;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-primary);
+  text-decoration: none;
+  color: var(--text-primary);
+}
+.headline-meta {
+  display: block;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 0.2rem;
+}
+.headline-title { font-size: 0.78rem; line-height: 1.45; transition: color var(--dur-base) var(--ease); }
+.headline:hover .headline-title { color: var(--accent); }
 
 .lab-link {
   display: inline-block;
