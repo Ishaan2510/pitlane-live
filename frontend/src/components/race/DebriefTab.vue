@@ -16,7 +16,7 @@
       <div class="card">
         <dt>WINNER</dt>
         <dd>{{ head.winner?.driver || '—' }}</dd>
-        <dd class="sub" v-if="head.winner">{{ head.winner.margin != null ? `${fmtGap(head.winner.margin)} s over ${head.winner.runnerUp}` : head.winner.team }}</dd>
+        <dd class="sub" v-if="head.winner">{{ head.winner.margin != null ? `${fmtGap(head.winner.margin)} s over ${head.winner.runnerUp}` : teamName(head.winner.team) }}</dd>
       </div>
       <div class="card">
         <dt>BIGGEST CLIMBER</dt>
@@ -57,7 +57,7 @@
       </div>
       <div class="teams">
         <div v-for="team in teams" :key="team.name" class="team">
-          <span class="team-name" :style="{ borderColor: team.color }">{{ team.name }}</span>
+          <span class="team-name" :style="{ borderColor: team.color }">{{ teamName(team.name) }}</span>
           <button
             v-for="d in team.drivers"
             :key="d.driver"
@@ -91,6 +91,7 @@ import { statusBands, pitStops } from '@/lib/raceEvents'
 import { driverList, strategy, positionSeries, racePace, hadWetRunning, pitTable, headlines } from '@/lib/debrief'
 import { fmtGap, fmtLapTime, tyreName } from '@/lib/format'
 import { DEBRIEF } from '@/composables/useChart'
+import { teamName } from '@/data/drivers'
 import StatePanel from '@/components/StatePanel.vue'
 import StrategyChart from '@/components/charts/StrategyChart.vue'
 import PositionChart from '@/components/charts/PositionChart.vue'

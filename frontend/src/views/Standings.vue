@@ -73,7 +73,7 @@
                     </router-link>
                   </td>
                   <td class="c-pts">{{ d.points }}</td>
-                  <td class="team"><i class="team-dot" :style="{ background: d.team_color }"></i>{{ d.team }}</td>
+                  <td class="team"><i class="team-dot" :style="{ background: d.team_color }"></i>{{ teamName(d.team) }}</td>
                   <td class="mono">{{ gap(d.points, season.drivers[0].points) }}</td>
                   <td class="mono">{{ d.wins }}</td>
                   <td class="mono">{{ d.podiums }}</td>
@@ -102,7 +102,7 @@
                 <td class="c-name">
                   <router-link :to="teamLink(c.team)" class="name-link">
                     <i class="team-bar" :style="{ background: c.team_color }"></i>
-                    <span class="name">{{ c.team }}</span>
+                    <span class="name">{{ teamName(c.team) }}</span>
                   </router-link>
                 </td>
                 <td class="c-pts">{{ c.points }}</td>
@@ -138,7 +138,7 @@
         <div v-if="leagueLoading" class="skeleton-stack" aria-busy="true" aria-label="Loading the fan league">
           <div class="skeleton" v-for="i in 6" :key="i"></div>
         </div>
-        <StatePanel v-else-if="leagueError" label="Fan league unavailable" text="The leaderboard could not be loaded." action="Retry" @action="loadLeague" />
+        <StatePanel v-else-if="leagueError" label="Fan league" text="The fan league is taking a pit stop. Try again in a minute." action="Retry" @action="loadLeague" />
         <StatePanel
           v-else-if="!leaders.length"
           label="The league starts with the next race"
@@ -184,6 +184,7 @@ import { apiUrl } from '@/services/apiBase'
 import { getSchedule } from '@/services/schedule'
 import { getSeason, getSeasonYears, teamSlug } from '@/services/data'
 import StatePanel from '@/components/StatePanel.vue'
+import { teamName } from '@/data/drivers'
 import FormSquares from '@/components/grid/FormSquares.vue'
 import PointsChart from '@/components/charts/PointsChart.vue'
 

@@ -1,3 +1,4 @@
+import { teamName } from '@/data/drivers'
 // Static race data built by pipeline/build.py and served from the CDN under /data/.
 // File shapes: pipeline/SCHEMA.md.
 
@@ -124,7 +125,7 @@ export function currentLineup(season) {
   return season.drivers.filter(d => d.form.at(-1)?.round === season.through_round)
 }
 
-// "red-bull-racing": team names in URLs (?team=)
+// "red-bull-racing": team names in URLs (?team=), from the display name ("haas")
 export function teamSlug(team) {
-  return String(team).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return String(teamName(team)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }

@@ -21,6 +21,14 @@ export const TEAM_COLORS = {
   'Sauber':          '#52E252',
 }
 
+// The one place team names are shortened for display: the data keeps the entry names
+// ("Haas F1 Team"), every page shows these. A team missing here shows its own name.
+export const TEAM_NAMES = {
+  'Haas F1 Team': 'Haas',
+  'Kick Sauber':  'Sauber',
+}
+export const teamName = team => TEAM_NAMES[team] || team
+
 // Hand-written profile per driver code: nationality, date of birth and a short bio.
 // A driver missing here has no profile on The Grid.
 export const DRIVER_BIOS = {

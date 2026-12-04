@@ -29,7 +29,7 @@
           <li v-for="p in podium" :key="p.driver" :class="{ winner: p.position === 1 }">
             <span class="pod-pos">{{ p.position === 1 ? 'WINNER' : 'P' + p.position }}</span>
             <span class="pod-code" :style="{ borderColor: p.team_color }">{{ p.driver }}</span>
-            <span class="pod-team">{{ p.team }}</span>
+            <span class="pod-team">{{ teamName(p.team) }}</span>
           </li>
         </ol>
 
@@ -91,6 +91,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRaces, getResults, coverageTags } from '@/services/data'
 import StatePanel from '@/components/StatePanel.vue'
+import { teamName } from '@/data/drivers'
 
 // One entry per tab. To add a tab (e.g. Strategy Lab), add one line: the id is the last
 // URL segment (/race/:year/:round/:id) and the component gets { year, round, event, results }.

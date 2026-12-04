@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sample feed saved 4 Dec 2026, cut to the fields /api/news reads: title, link, pubDate, category -->
+<rss version="2.0"><channel>
+<item>
+  <title>What we learned on Thursday at F1's Abu Dhabi GP</title>
+  <link>https://www.the-race.com/formula-1/what-we-learned-on-thursday-at-f1s-abu-dhabi-gp/</link>
+  <pubDate>Thu, 03 Dec 2026 15:48:39 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Leclerc walks back Hamilton rules criticism - but what's next?</title>
+  <link>https://www.the-race.com/formula-1/leclerc-rows-back-on-hamilton-racing-rules-breach-claim-but-what-next/</link>
+  <pubDate>Thu, 03 Dec 2026 13:51:41 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Antonelli's Nurburgring 24 plan explained (and Verstappen's view)</title>
+  <link>https://www.the-race.com/formula-1/what-antonellis-revealed-about-dream-nurburgring-race-with-verstappen/</link>
+  <pubDate>Thu, 03 Dec 2026 12:07:26 GMT</pubDate>
+  <category>Formula 1</category>
+  <category>Extra</category>
+  <category>GT</category>
+</item>
+<item>
+  <title>Mercedes to debut 'Macarena' wing in Abu Dhabi</title>
+  <link>https://www.the-race.com/formula-1/mercedes-to-debut-macarena-wing-in-abu-dhabi-as-part-of-2027-experiment/</link>
+  <pubDate>Thu, 03 Dec 2026 11:12:22 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Max Verstappen and Kelly Piquet expecting their second child together</title>
+  <link>https://www.the-race.com/extra/max-verstappen-and-kelly-piquet-expecting-their-second-child-together/</link>
+  <pubDate>Thu, 03 Dec 2026 10:14:14 GMT</pubDate>
+  <category>Extra</category>
+</item>
+<item>
+  <title>Cadillac hits back at Wolff's attack on team sale prospect</title>
+  <link>https://www.the-race.com/business/cadillac-hits-back-at-wolffs-attack-on-team-sale-prospect/</link>
+  <pubDate>Thu, 03 Dec 2026 09:15:40 GMT</pubDate>
+  <category>Business</category>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Five things at stake at F1's season-ending Abu Dhabi GP</title>
+  <link>https://www.the-race.com/formula-1/five-things-at-stake-at-f1s-season-ending-abu-dhabi-gp/</link>
+  <pubDate>Thu, 03 Dec 2026 05:47:53 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>The new F1 silly season V8 move has triggered</title>
+  <link>https://www.the-race.com/formula-1/f1-big-2030-engine-silly-season-what-you-need-to-know/</link>
+  <pubDate>Wed, 02 Dec 2026 17:20:38 GMT</pubDate>
+  <category>Formula 1</category>
+  <category>Business</category>
+</item>
+<item>
+  <title>Verstappen to tackle Daytona 24 Hours before 2027 F1 season</title>
+  <link>https://www.the-race.com/gt/max-verstappen-daytona-24-hours-before-2027-f1-season/</link>
+  <pubDate>Wed, 02 Dec 2026 15:37:42 GMT</pubDate>
+  <category>GT</category>
+  <category>Endurance</category>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Why Ferrari might regret last 2026 F1 upgrade</title>
+  <link>https://www.the-race.com/formula-1/ferrari-might-regret-final-2026-f1-upgrade/</link>
+  <pubDate>Wed, 02 Dec 2026 13:45:04 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Cadillac to run Drugovich and Zhou - not Herta - in F1 test</title>
+  <link>https://www.the-race.com/formula-1/abu-dhabi-f1-test-line-up/</link>
+  <pubDate>Wed, 02 Dec 2026 13:36:16 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Cadillac given key headstart for first F1 engine</title>
+  <link>https://www.the-race.com/formula-1/why-cadillac-has-key-head-start-for-its-first-f1-engine/</link>
+  <pubDate>Wed, 02 Dec 2026 08:32:37 GMT</pubDate>
+  <category>Formula 1</category>
+</item>
+<item>
+  <title>Eight things we learned from day one of MotoGP 2027</title>
+  <link>https://www.the-race.com/motogp/eight-things-we-learned-from-day-one-of-motogp-2027/</link>
+  <pubDate>Tue, 01 Dec 2026 22:30:11 GMT</pubDate>
+  <category>MotoGP</category>
+</item>
+<item>
+  <title>Alex Albon marries longtime partner Muni 'Lily' He</title>
+  <link>https://www.the-race.com/extra/alex-albon-marries-longtime-partner-muni-lily-he/</link>
+  <pubDate>Tue, 01 Dec 2026 17:44:33 GMT</pubDate>
+  <category>Extra</category>
+</item>
+<item>
+  <title>What this major Liberty change really means for F1</title>
+  <link>https://www.the-race.com/business/what-this-major-liberty-change-really-means-for-f1/</link>
+  <pubDate>Tue, 01 Dec 2026 17:10:30 GMT</pubDate>
+  <category>Business</category>
+  <category>Formula 1</category>
+</item>
+</channel></rss>

@@ -17,7 +17,7 @@
           <header class="dp-head" :style="{ borderColor: v.color }">
             <span class="dp-code">{{ v.code }}</span>
             <span class="dp-pos">{{ v.car.retired ? 'OUT' : 'P' + v.car.position }}</span>
-            <span class="dp-team">{{ v.team }}</span>
+            <span class="dp-team">{{ teamName(v.team) }}</span>
           </header>
 
           <dl class="dp-stats">
@@ -73,6 +73,7 @@ import { scaleLinear } from 'd3-scale'
 import { line } from 'd3-shape'
 import { quantile } from 'd3-array'
 import { stints } from '@/lib/raceEvents'
+import { teamName } from '@/data/drivers'
 import { fmtGap, fmtLapTime, tyreClass, tyreName } from '@/lib/format'
 
 const props = defineProps({

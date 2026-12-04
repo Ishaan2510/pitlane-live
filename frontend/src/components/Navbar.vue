@@ -76,6 +76,7 @@ const LINKS = [
   { to: '/replay',    label: 'REPLAY', also: '/race/' },   // Race Room pages belong to the library
   { to: '/standings', label: 'STANDINGS' },
   { to: '/the-grid',  label: 'THE GRID' },
+  { to: '/news',      label: 'NEWS' },
 ]
 
 const auth   = useAuthStore()
