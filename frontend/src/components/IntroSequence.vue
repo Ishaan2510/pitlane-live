@@ -12,9 +12,9 @@
 
     <div class="stage">
       <template v-if="outline">
-        <svg class="outline" viewBox="0 0 400 240">
-          <path class="o-draw" :d="outline" pathLength="1" />
-          <path class="o-pulse" :d="outline" pathLength="1" />
+        <svg ref="svgEl" class="outline" viewBox="0 0 400 240" :style="dash">
+          <path class="o-draw" :d="outline" />
+          <path class="o-pulse" :d="outline" />
         </svg>
         <div class="intro-name">{{ raceName }}</div>
       </template>
@@ -26,7 +26,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { introVersion, introPlays, introFinished } from '@/services/intro'
 import { getSchedule } from '@/services/schedule'
 import { getManifest, getCircuit } from '@/services/data'
@@ -53,6 +53,8 @@ const visible  = ref(introPlays)
 const phase    = ref(introVersion === 'short' ? 'go' : 'lights')   // lights -> go -> out
 const outline  = ref('')
 const raceName = ref('')
+const svgEl    = ref(null)
+const dash     = ref({})
 
 let loaded = null   // { d, name } once the circuit is in hand
 let timers = []
@@ -85,10 +87,21 @@ function cachedOutline() {
   try { return JSON.parse(localStorage.getItem(CACHE)) } catch (e) { return null }
 }
 
+// The stroke is non-scaling, so Chrome lays its dashes out in screen pixels: a dash sized
+// with pathLength (user units) falls short whenever the outline is drawn larger than its
+// viewBox (83% of the lap at 480 px). The dashes use the measured on-screen length instead.
+function measureDash() {
+  const path = svgEl.value?.querySelector('path')
+  if (!path) return
+  const len = path.getTotalLength() * svgEl.value.getScreenCTM().a + 2   // +2: the joins at the close
+  dash.value = { '--len': `${len}px`, '--pulse-on': `${len * 0.12}px`, '--pulse-off': `${len * 0.88}px` }
+}
+
 function lightsOut() {
   if (loaded) {
     outline.value  = loaded.d
     raceName.value = loaded.name
+    nextTick(measureDash)   // after the path is in the DOM, before it paints
   }
   phase.value = 'go'
 }
@@ -186,7 +199,8 @@ onBeforeUnmount(() => end(false))
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
-.o-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+/* --len is the outline's measured length on screen (measureDash); until then it is hidden */
+.o-draw { stroke-dasharray: var(--len, 100000px); stroke-dashoffset: var(--len, 100000px); }
 .is-go .o-draw, .is-out .o-draw { animation: draw var(--draw) var(--ease) forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
@@ -195,14 +209,14 @@ onBeforeUnmount(() => end(false))
   stroke: var(--accent-hover);
   stroke-width: 4;
   stroke-linecap: round;
-  stroke-dasharray: 0.12 0.88;
+  stroke-dasharray: var(--pulse-on, 0) var(--pulse-off, 100000px);
   opacity: 0;
 }
 .is-go .o-pulse { animation: pulse var(--hold) var(--ease) var(--draw) both; }
 @keyframes pulse {
-  from { stroke-dashoffset: 0.12; opacity: 0; }
+  from { stroke-dashoffset: var(--pulse-on, 0); opacity: 0; }
   30%  { opacity: 0.9; }
-  to   { stroke-dashoffset: -0.88; opacity: 0; }
+  to   { stroke-dashoffset: calc(-1 * var(--pulse-off, 0px)); opacity: 0; }
 }
 
 .intro-name {
