@@ -185,7 +185,7 @@ let newsAsked = false
 watch(expanded, code => {
   if (!code || newsAsked) return
   newsAsked = true
-  getNews().then(n => { news.value = n.items }).catch(() => { newsAsked = false })
+  getNews({ quiet: true }).then(n => { news.value = n.items }).catch(() => { newsAsked = false })
 })
 
 function toggle(code) {

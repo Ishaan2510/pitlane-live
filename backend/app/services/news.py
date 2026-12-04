@@ -83,7 +83,8 @@ def same_story(a, b):
         return True
     if min(len(sa), len(sb)) >= 6 and len(sa & sb) / min(len(sa), len(sb)) >= 0.85:
         return True
-    return SequenceMatcher(None, ' '.join(wa), ' '.join(wb)).ratio() >= 0.85
+    sm = SequenceMatcher(None, ' '.join(wa), ' '.join(wb))
+    return sm.real_quick_ratio() >= 0.85 and sm.quick_ratio() >= 0.85 and sm.ratio() >= 0.85   # cheap bounds first
 
 
 def dedupe(items):
@@ -207,17 +208,26 @@ def load_context(now):
 
 class NewsCache:
     """
-    Each feed keeps its last good items. A refresh runs at most every TTL seconds, one at a time;
-    requests during a refresh get the previous result. stale: the last attempt at some feed failed.
+    Each feed keeps its last good items. A refresh runs at most every TTL seconds, one at a time,
+    in the background once there is a list to serve (only the very first request waits for the
+    feeds). stale: the last attempt at some feed failed.
     """
 
-    def __init__(self, feeds=FEEDS, fetch=fetch_url, context=load_context, clock=time.time):
-        self.feeds, self.fetch, self.context, self.clock = feeds, fetch, context, clock
+    def __init__(self, feeds=FEEDS, fetch=fetch_url, context=load_context, clock=time.time,
+                 spawn=lambda f: threading.Thread(target=f, daemon=True).start()):
+        self.feeds, self.fetch, self.context, self.clock, self.spawn = feeds, fetch, context, clock, spawn
         self.good = {}          # publisher -> (items, fetched_at)
         self.failed = set()     # publishers whose last attempt failed
         self.checked_at = 0
         self.ctx = None
+        self.body = None        # the response, rebuilt by each refresh
         self.lock = threading.Lock()
+
+    def _refresh_and_release(self):
+        try:
+            self.refresh()
+        finally:
+            self.lock.release()
 
     def refresh(self):
         for feed in self.feeds:
@@ -232,21 +242,22 @@ class NewsCache:
         except Exception as e:
             print(f'[news] tagging context: {e}')
         self.checked_at = self.clock()
+        if self.good:   # built once per refresh: de-duplicating takes a second or two
+            now = datetime.fromtimestamp(self.clock(), timezone.utc)
+            items = [i for its, _ in self.good.values() for i in its]
+            self.body = {
+                'items':      build(items, self.ctx or make_context({}), now),
+                'fetched_at': iso(min(at for _, at in self.good.values())),
+                'stale':      bool(self.failed),
+            }
 
     def get(self):
         """The response body, or None when no feed has ever been read."""
-        if self.clock() - self.checked_at >= TTL and self.lock.acquire(blocking=not self.good):
-            try:
-                if self.clock() - self.checked_at >= TTL:   # another request may have just done it
-                    self.refresh()
-            finally:
-                self.lock.release()
-        if not self.good:
-            return None
-        now = datetime.fromtimestamp(self.clock(), timezone.utc)
-        items = [i for its, _ in self.good.values() for i in its]
-        return {
-            'items':      build(items, self.ctx or make_context({}), now),
-            'fetched_at': iso(min(at for _, at in self.good.values())),
-            'stale':      bool(self.failed),
-        }
+        if self.clock() - self.checked_at >= TTL:
+            if not self.good:                    # nothing to serve yet: this request waits
+                with self.lock:
+                    if not self.good:
+                        self.refresh()
+            elif self.lock.acquire(blocking=False):  # serve the last list, refresh behind it
+                self.spawn(self._refresh_and_release)
+        return self.body

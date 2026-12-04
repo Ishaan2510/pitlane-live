@@ -43,7 +43,7 @@ export function installApiPendingTracker() {
   }
 
   axios.interceptors.request.use(config => {
-    config.trackedApi = isApi(config.url)
+    config.trackedApi = isApi(config.url) && !config.quiet   // quiet: optional extras, never the overlay
     if (config.trackedApi) started()
     return config
   })

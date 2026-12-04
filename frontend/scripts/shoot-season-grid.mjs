@@ -1,4 +1,4 @@
-// Screenshots of The Grid and Standings over CDP (system Chrome, no Playwright).
+// Screenshots of The Grid, Standings and News over CDP (system Chrome, no Playwright).
 // node frontend/scripts/shoot-season-grid.mjs http://localhost:3000 screenshots/season-grid [filter]
 // Needs the dev server running and Chrome installed (CHROME_PATH overrides the Windows path).
 import { spawn } from 'node:child_process'
@@ -55,7 +55,7 @@ async function open(path) {
   await send('Page.navigate', { url: base + path })
   for (let i = 0; i < 60; i++) {
     await sleep(250)
-    const ready = await evaluate(`!!document.querySelector('.team-block, .drivers-grid .driver-card, table.table, .state-panel') && !document.querySelector('[aria-busy="true"]')`).catch(() => false)
+    const ready = await evaluate(`!!document.querySelector('.team-block, .drivers-grid .driver-card, table.table, .state-panel, .news .rows') && !document.querySelector('[aria-busy="true"]')`).catch(() => false)
     if (ready) break
   }
   await sleep(1200)   // page fade, chart sizing, deep-link scroll
@@ -81,16 +81,24 @@ const CASES = [
   ['standings-drivers-2024', '/standings?season=2024'],
   ['standings-constructors', '/standings/constructors'],
   ['standings-fan-league-empty', '/standings/fan-league'],
+  ['standings-fan-league-error', '/standings/fan-league', ['*/api/leaderboard*']],
+  ['news', '/news'],
+  ['news-tech', '/news?cat=tech'],
+  ['news-team-ferrari', '/news?team=ferrari'],
+  ['news-error', '/news', ['*/api/news*']],
+  ['grid-expanded-VER-headlines', '/the-grid?driver=VER'],
 ]
 
 for (const width of [1440, 390, 360]) {
   for (const theme of ['dark', 'light']) {
     await setup(width, theme)
-    for (const [name, path] of CASES) {
+    for (const [name, path, blocked = []] of CASES) {
       if (filter && !name.includes(filter)) continue
+      await send('Network.setBlockedURLs', { urls: blocked })
       await open(path)
       await shot(`${name}-${width}-${theme}`)
     }
+    await send('Network.setBlockedURLs', { urls: [] })
     if (!filter || 'cached'.includes(filter)) {
       // A failed fetch: load once (keeps the last good copy), then block the files and reload
       await open('/the-grid')
