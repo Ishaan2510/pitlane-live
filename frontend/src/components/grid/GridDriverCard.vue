@@ -6,7 +6,7 @@
       <div class="driver-number">{{ driver.number }}</div>
       <div class="driver-info">
         <div class="driver-name">{{ driver.first_name }}<br><span class="driver-surname">{{ driver.last_name }}</span></div>
-        <div class="driver-team">{{ driver.team }}</div>
+        <div class="driver-team">{{ teamName(driver.team) }}</div>
       </div>
       <div v-if="driver.country" class="driver-country" :title="bio?.nationality">{{ driver.country }}</div>
     </div>
@@ -71,6 +71,7 @@
 <script setup>
 import { computed } from 'vue'
 import FormSquares from './FormSquares.vue'
+import { teamName } from '@/data/drivers'
 
 const props = defineProps({
   driver:   { type: Object, required: true },   // season.json drivers[] entry

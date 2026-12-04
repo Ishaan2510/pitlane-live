@@ -26,7 +26,7 @@
           :class="{ on: d.driver === driver }"
           :style="{ borderLeftColor: d.color }"
           :aria-pressed="d.driver === driver"
-          :title="`${d.driver}, ${d.team}${d.finish ? ', P' + d.finish : ''}`"
+          :title="`${d.driver}, ${teamName(d.team)}${d.finish ? ', P' + d.finish : ''}`"
           @click="pickDriver(d.driver)"
         ><span class="drv-pos">{{ d.finish ? 'P' + d.finish : 'DNF' }}</span>{{ d.driver }}</button>
       </div>
@@ -192,6 +192,7 @@ import { buildSimRace, actualStints, makeStints, parseStrategy, formatStrategy, 
 import { fmtGap, fmtLapTime, tyreClass, tyreName } from '@/lib/format'
 import { DEBRIEF } from '@/composables/useChart'
 import { HELP } from '@/content/chartHelp'
+import { teamName } from '@/data/drivers'
 import StatePanel from '@/components/StatePanel.vue'
 import LapLineChart from '@/components/charts/LapLineChart.vue'
 import StrategyEditor from '@/components/strategy/StrategyEditor.vue'

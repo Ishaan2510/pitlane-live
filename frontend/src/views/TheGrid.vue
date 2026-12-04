@@ -6,7 +6,7 @@
       <div class="header-tag">{{ year }} SEASON</div>
       <h1 class="page-title">THE GRID</h1>
       <p class="page-sub">
-        <template v-if="season">{{ season.drivers.length }} drivers. {{ season.constructors.length }} teams. One championship.</template>
+        <template v-if="season">{{ lineup.drivers }} drivers. {{ lineup.teams }} teams. One championship.</template>
         <template v-else>The drivers and teams of the championship.</template>
       </p>
     </div>
@@ -61,7 +61,7 @@
         <section v-for="block in teamBlocks" :key="block.team" class="team-block" :style="{ '--team-color': block.color }">
           <header class="team-head">
             <span class="team-bar" aria-hidden="true"></span>
-            <h2 class="team-name">{{ block.team }}</h2>
+            <h2 class="team-name">{{ teamName(block.team) }}</h2>
             <span class="team-meta">P{{ block.position }} · {{ block.points }} PTS</span>
           </header>
           <div class="team-body" :class="{ 'no-matchup': !block.matchup }">
@@ -74,6 +74,18 @@
               />
             </div>
             <TeamMatchup v-if="block.matchup" :h="block.matchup" :color="block.color" />
+          </div>
+          <!-- Replaced or one-off drivers: their points for this team, not a full card -->
+          <div v-if="block.alsoRaced.length" class="also-raced">
+            <span class="also-label">ALSO RACED THIS SEASON</span>
+            <template v-for="d in block.alsoRaced" :key="d.code">
+              <router-link v-if="d.hasCard" class="also-driver" :to="{ query: { ...route.query, driver: d.code } }">
+                <span class="also-num">{{ d.number }}</span>{{ d.last_name }}<span class="also-pts">{{ d.teamPoints }} PTS</span>
+              </router-link>
+              <span v-else :id="`driver-${d.code}`" class="also-driver">
+                <span class="also-num">{{ d.number }}</span>{{ d.last_name }}<span class="also-pts">{{ d.teamPoints }} PTS</span>
+              </span>
+            </template>
           </div>
         </section>
         <div v-if="!teamBlocks.length" class="state-wrap">
@@ -103,8 +115,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getCareer, getSeason, getSeasonYears, teamSlug } from '@/services/data'
-import { DRIVER_BIOS } from '@/data/drivers'
+import { currentLineup, getCareer, getSeason, getSeasonYears, teamSlug } from '@/services/data'
+import { DRIVER_BIOS, teamName } from '@/data/drivers'
 import StatePanel from '@/components/StatePanel.vue'
 import GridDriverCard from '@/components/grid/GridDriverCard.vue'
 import TeamMatchup from '@/components/grid/TeamMatchup.vue'
@@ -172,7 +184,27 @@ function toggle(code) {
 
 const byCode = computed(() => Object.fromEntries((season.value?.drivers || []).map(d => [d.code, d])))
 
-const teamChips = computed(() => (season.value?.constructors || []).map(c => ({ name: c.team, slug: teamSlug(c.team) })))
+const teamChips = computed(() => (season.value?.constructors || []).map(c => ({ name: teamName(c.team), slug: teamSlug(c.team) })))
+
+// The race grid: the drivers of the latest round (the season's others raced part of it)
+const lineup = computed(() => {
+  const drivers = currentLineup(season.value)
+  return { drivers: drivers.length, teams: new Set(drivers.map(d => d.team)).size }
+})
+
+// Full cards: the team's pairing (the matchup) and, while the season runs, whoever raced
+// for it in the latest round. Everyone else who drove for it is listed under "also raced".
+const cardCodes = computed(() => {
+  if (!season.value) return {}
+  const running = season.value.through_round < season.value.rounds_total
+  const latest = running ? currentLineup(season.value) : []
+  return Object.fromEntries(season.value.constructors.map(c => {
+    const pair = season.value.teammates.find(h => h.team === c.team)?.drivers || []
+    const now = latest.filter(d => d.team === c.team).map(d => d.code)
+    const codes = [...new Set([...pair, ...now])]
+    return [c.team, codes.length ? codes : c.drivers]
+  }))
+})
 
 const teamBlocks = computed(() => {
   if (!season.value) return []
@@ -180,13 +212,14 @@ const teamBlocks = computed(() => {
   return season.value.constructors
     .filter(c => !team.value || teamSlug(c.team) === team.value)
     .map(c => {
-      const matchup = matchups[c.team] || null
-      const pair = matchup ? matchup.drivers : []
-      // the pair first, then anyone else whose latest race was for this team (a replaced driver)
-      const others = season.value.drivers.filter(d => d.team === c.team && !pair.includes(d.code))
+      const cards = cardCodes.value[c.team]
+      const withCard = new Set(Object.values(cardCodes.value).flat())
       return {
-        team: c.team, color: c.team_color, position: c.position, points: c.points, matchup,
-        drivers: [...pair.map(code => byCode.value[code]), ...others],
+        team: c.team, color: c.team_color, position: c.position, points: c.points,
+        matchup: matchups[c.team] || null,
+        drivers: cards.map(code => byCode.value[code]).filter(Boolean),
+        alsoRaced: c.drivers.filter(code => !cards.includes(code) && byCode.value[code])
+          .map(code => ({ ...byCode.value[code], teamPoints: c.driver_points?.[code] ?? 0, hasCard: withCard.has(code) })),
       }
     })
     .filter(b => b.drivers.length)
@@ -323,6 +356,23 @@ function formatDate(iso) {
   gap: 1px;
   background: var(--bg-card);
 }
+.also-raced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.25rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--bg-card);
+  border-top: none;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+.also-label { font-size: 0.62rem; letter-spacing: 0.14em; }
+.also-driver { color: var(--text-primary); text-decoration: none; scroll-margin-top: 6rem; }
+a.also-driver:hover { color: var(--team-color); }
+.also-num { color: var(--team-color); margin-right: 0.4rem; }
+.also-pts { margin-left: 0.5rem; color: var(--text-secondary); letter-spacing: 0.08em; }
 
 /* ── Championship order ── */
 .drivers-grid {
